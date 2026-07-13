@@ -1,0 +1,793 @@
+<title>cutecontainer — the .cute container toolchain, instrumented</title>
+<style>
+  :root {
+    --ink:#0d1215; --ink-2:#0a0e11; --panel:#141c20; --panel-2:#172126;
+    --line:#24333a; --text:#c6d0cb; --text-dim:#7d8d89;
+    --amber:#ffb454; --amber-soft:#b87b2e; --teal:#54d6c6; --teal-dim:#2f6d68;
+    --grid:rgba(84,214,198,0.10); --glow:rgba(255,180,84,0.30);
+    --good:#7fd67a; --bad:#ff6f91; --rose:#ff6f91; --violet:#9d8bff; --steel:#6f9fd8;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Menlo", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    --maxw: 960px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --ink:#eef2ee; --ink-2:#e4eae6; --panel:#f7faf7; --panel-2:#eef4f1;
+      --line:#cdd8d2; --text:#1c2622; --text-dim:#5c6b65;
+      --amber:#a85f0d; --amber-soft:#c8933f; --teal:#0f8a7e; --teal-dim:#7cc3ba;
+      --grid:rgba(15,138,126,0.13); --glow:rgba(168,95,13,0.20);
+      --good:#1f9e63; --bad:#c23a63; --rose:#c23a63; --violet:#5b47c9; --steel:#2f6bb0;
+    }
+  }
+  :root[data-theme="dark"]{ --ink:#0d1215;--ink-2:#0a0e11;--panel:#141c20;--panel-2:#172126;
+    --line:#24333a;--text:#c6d0cb;--text-dim:#7d8d89;--amber:#ffb454;--amber-soft:#b87b2e;
+    --teal:#54d6c6;--teal-dim:#2f6d68;--grid:rgba(84,214,198,0.10);--glow:rgba(255,180,84,0.30);
+    --good:#7fd67a;--bad:#ff6f91;--rose:#ff6f91;--violet:#9d8bff;--steel:#6f9fd8; }
+  :root[data-theme="light"]{ --ink:#eef2ee;--ink-2:#e4eae6;--panel:#f7faf7;--panel-2:#eef4f1;
+    --line:#cdd8d2;--text:#1c2622;--text-dim:#5c6b65;--amber:#a85f0d;--amber-soft:#c8933f;
+    --teal:#0f8a7e;--teal-dim:#7cc3ba;--grid:rgba(15,138,126,0.13);--glow:rgba(168,95,13,0.20);
+    --good:#1f9e63;--bad:#c23a63;--rose:#c23a63;--violet:#5b47c9;--steel:#2f6bb0; }
+
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ink); color:var(--text);
+    font-family:var(--sans); line-height:1.62; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:var(--maxw); margin:0 auto; padding:0 24px; }
+  .bench { background: radial-gradient(120% 80% at 50% -10%, rgba(84,214,198,0.055), transparent 60%), var(--ink); }
+
+  header { padding:70px 0 26px; }
+  .eyebrow { font-family:var(--mono); font-size:12px; letter-spacing:.30em; text-transform:uppercase;
+    color:var(--teal); display:flex; align-items:center; gap:12px; }
+  .eyebrow::before { content:""; width:34px; height:1px; background:var(--teal); opacity:.6; }
+  h1 { font-weight:800; letter-spacing:-0.02em; font-size:clamp(30px,5vw,50px); line-height:1.05;
+    margin:16px 0 0; text-wrap:balance; }
+  h1 em { font-style:normal; color:var(--amber); }
+  .lede { font-size:clamp(16px,2vw,19px); color:var(--text); max-width:66ch; margin:20px 0 0; }
+  .lede b { color:var(--amber); font-weight:600; }
+  .abstract { font-family:var(--mono); font-size:13px; color:var(--text-dim); max-width:74ch;
+    margin:18px 0 0; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  .abstract b { color:var(--text); font-weight:600; }
+
+  section { padding:44px 0; border-top:1px solid var(--line); }
+  .kicker { font-family:var(--mono); font-size:12px; letter-spacing:.20em; text-transform:uppercase;
+    color:var(--text-dim); display:flex; align-items:baseline; gap:12px; margin-bottom:6px; }
+  .kicker .n { color:var(--amber); font-weight:700; }
+  h2 { font-size:clamp(22px,3.2vw,30px); font-weight:740; letter-spacing:-0.015em; margin:4px 0 14px; text-wrap:balance; }
+  .prose { max-width:70ch; color:var(--text); }
+  .prose + .prose { margin-top:11px; }
+  .prose b { color:var(--amber); font-weight:600; }
+  .prose .tl { color:var(--teal); font-weight:600; }
+  code { font-family:var(--mono); font-size:.9em; color:var(--teal);
+    background:color-mix(in srgb, var(--teal) 10%, transparent); padding:1px 5px; border-radius:4px; }
+  .eq { font-family:var(--mono); font-size:13.5px; color:var(--text); background:var(--panel-2);
+    border:1px solid var(--line); border-left:3px solid var(--amber); border-radius:8px;
+    padding:12px 14px; margin:16px 0; overflow-x:auto; white-space:nowrap; }
+  .eq .c { color:var(--text-dim); } .eq .k { color:var(--amber); } .eq .v { color:var(--violet); }
+  .eq .t { color:var(--teal); }
+
+  .instrument { margin:22px 0 8px; background:var(--panel); border:1px solid var(--line);
+    border-radius:12px; overflow:hidden; box-shadow:0 1px 0 rgba(255,255,255,0.03) inset, 0 20px 40px -30px #000; }
+  .instrument-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:11px 15px;
+    background:var(--panel-2); border-bottom:1px solid var(--line);
+    font-family:var(--mono); font-size:12px; letter-spacing:.05em; color:var(--text-dim); }
+  .instrument-bar .dot { width:8px; height:8px; border-radius:50%; background:var(--amber); box-shadow:0 0 10px var(--glow); }
+  .instrument-bar .title { color:var(--text); letter-spacing:.14em; text-transform:uppercase; }
+  .instrument-bar .spacer { flex:1; }
+  .readout { display:flex; gap:16px; flex-wrap:wrap; }
+  .readout span i { color:var(--amber); font-style:normal; font-weight:700; font-variant-numeric:tabular-nums; }
+  .readout span b { color:var(--teal); font-weight:600; }
+  canvas { display:block; width:100%; height:auto; background:linear-gradient(0deg,var(--ink-2),var(--ink)); }
+
+  .controls { display:flex; gap:16px; flex-wrap:wrap; align-items:center; padding:11px 15px;
+    border-top:1px solid var(--line); background:var(--panel-2); }
+  button { font-family:var(--mono); font-size:11.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:7px;
+    padding:7px 12px; cursor:pointer; transition:border-color .15s, color .15s; }
+  button:hover { border-color:var(--amber); color:var(--amber); }
+  button:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  button[aria-pressed="true"] { border-color:var(--teal); color:var(--teal); }
+  button.play { color:var(--ink); background:var(--amber); border-color:var(--amber); font-weight:700; }
+  button.play:hover { filter:brightness(1.08); color:var(--ink); }
+  button.play[aria-pressed="true"] { background:transparent; color:var(--teal); border-color:var(--teal); }
+  .ctl { display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px;
+    color:var(--text-dim); letter-spacing:.04em; }
+  .ctl b { color:var(--amber); font-weight:700; font-variant-numeric:tabular-nums; min-width:2ch; text-align:right; }
+  input[type="range"] { accent-color:var(--amber); width:130px; }
+  select { font-family:var(--mono); font-size:11.5px; color:var(--text); background:var(--panel);
+    border:1px solid var(--line); border-radius:6px; padding:5px 7px; }
+  .caption { font-family:var(--mono); font-size:12px; color:var(--text-dim); margin-top:12px; max-width:74ch; line-height:1.55; }
+  .caption b { color:var(--text); font-weight:600; }
+  .caption .src { color:var(--teal); }
+
+  .rules { display:grid; grid-template-columns:repeat(2,1fr); gap:1px; background:var(--line);
+    border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-top:20px; }
+  @media (max-width:640px){ .rules { grid-template-columns:1fr; } }
+  .rule { background:var(--panel); padding:15px 17px; }
+  .rule .n { font-family:var(--mono); font-size:11px; color:var(--teal); font-weight:700; letter-spacing:.08em; }
+  .rule .h { font-weight:700; margin:3px 0 5px; font-size:14px; }
+  .rule p { margin:0; font-size:12.5px; color:var(--text-dim); }
+  .rule code { font-size:.85em; }
+
+  footer { padding:38px 0 60px; color:var(--text-dim); font-family:var(--mono); font-size:12px;
+    border-top:1px solid var(--line); line-height:1.6; }
+  footer b { color:var(--text); } footer a { color:var(--teal); }
+  @media (max-width:560px){ header { padding-top:46px; } }
+</style>
+
+<div class="bench">
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">cutecontainer · stereo-spear primer · v1</div>
+    <h1>The <em>.cute</em> container,<br>opened on the bench.</h1>
+    <p class="lede">cutecontainer is one dependency-free C11 library that presses, encrypts, films, and
+      archives bytes into a single stackable <code>.cute</code> file. The four instruments below are the
+      actual mechanics — the <b>4-stream rANS</b> entropy coder, the <b>7-round CuteHash ARX</b> core, the
+      one-way <b>fuse hash-chain</b> that meters access, and the <b>WAL tail-read</b> that answers "what's in
+      this file?" in nanoseconds — read straight off the public headers, not a pitch.</p>
+    <p class="abstract"><b>Scope.</b> All plotted data is synthetic-but-deterministic (seeded RNG),
+      chosen to reproduce the qualitative regime. Constants, byte layouts, and rotation schedules are taken
+      verbatim from <span class="tl">include/cutecontainer/press.h</span>,
+      <span class="tl">crypt/cutehash.h</span>, <span class="tl">crypt/fuse.h</span>,
+      <span class="tl">depo.h</span>, and <span class="tl">wal.h</span>. Where a curve depends on a real
+      corpus it is labelled <b>schematic</b>.</p>
+  </header>
+
+  <!-- ============ FIGURE I — PRESS / rANS ============ -->
+  <section>
+    <div class="kicker"><span class="n">I</span> press · why the entropy floor is 12 bits wide, not infinite</div>
+    <h2>rANS spends the Shannon bits — quantized to a 4096-slot table.</h2>
+    <p class="prose">The <code>cp_</code> press codec normalizes every 256-symbol block frequency to a
+      <b>12-bit</b> total (<code>CP_RANS_SCALE = 1&lt;&lt;12 = 4096</code>) and codes it with <b>4 interleaved
+      rANS streams</b> over 256&nbsp;KiB blocks. Coding cost per symbol is
+      <code>log2(scale / f_i)</code> — so the achievable size is Shannon entropy <b>plus</b> the rounding gap
+      forced by that finite table. When the source is nearly incompressible, a per-block heuristic falls back
+      to a <b>raw LZ</b> stream (<code>CP_BLOCK_TYPE_RAW = 0x00</code>) instead of paying rANS overhead.</p>
+    <div class="eq">bits/sym = <span class="k">Σ<sub>i</sub> p<sub>i</sub>·log2(<span class="v">scale</span>/f<sub>i</sub>)</span>,
+      &nbsp; <span class="v">scale = 4096</span>, &nbsp; f<sub>i</sub> = round(p<sub>i</sub>·scale) ≥ 1
+      &nbsp;&nbsp;<span class="c">// press.h · CP_RANS_SCALE_BITS = 12</span></div>
+
+    <div class="instrument">
+      <div class="instrument-bar">
+        <span class="dot"></span><span class="title">rANS · freq quantization · block heuristic</span>
+        <span class="spacer"></span>
+        <span class="readout">
+          <span>H <i id="cute-press-h">—</i></span>
+          <span>rANS bits/sym <i id="cute-press-bits">—</i></span>
+          <span>ratio <i id="cute-press-ratio">—</i></span>
+          <span>block <i id="cute-press-type">—</i></span>
+        </span>
+      </div>
+      <canvas id="cute-press-canvas" width="920" height="400"></canvas>
+      <div class="controls">
+        <span class="ctl">skew <input id="cute-press-skew" type="range" min="0" max="100" value="62"><b id="cute-press-skewv">0.62</b></span>
+        <button id="cute-press-reseed">resample block</button>
+        <span class="ctl" style="margin-left:auto">alphabet = 256 · scale = 4096 · streams = 4</span>
+      </div>
+    </div>
+    <div class="caption"><b>Read the right panel:</b> the <span style="color:var(--teal)">rANS bits/sym</span>
+      curve rides just above the <span class="src">Shannon H</span> line — the sliver between them is the
+      12-bit quantization tax, and it is what a wider table would buy back. Drag <b>skew</b> toward 0 (flat
+      source) and the two meet the 8-bit ceiling; the heuristic flips to <b>RAW</b> because rANS can no longer
+      pay for its <code>freq_table[512]</code>. <span class="src">Constants (scale 4096, 4 streams, RAW/RANS
+      block types) are from press.h; the source is a seeded synthetic block, so the cost sweep is
+      schematic.</span></div>
+  </section>
+
+  <!-- ============ FIGURE II — CUTEHASH AVALANCHE ============ -->
+  <section>
+    <div class="kicker"><span class="n">II</span> crypt · seven ARX rounds are exactly enough to lose the input</div>
+    <h2>CuteHash diffuses one flipped bit into half the output.</h2>
+    <p class="prose">CuteHash is the ARX compression core under the cascade and fuse systems: fixed 64-byte
+      input, 32-byte output, a BLAKE-style <code>G</code> function with rotation constants
+      <b>(16, 12, 8, 7)</b>, run for <b>7 rounds</b> of alternating column + diagonal mixing. The namespace
+      replaces the IV, so domain separation is <i>structural</i> — <code>CC_CUTE_MODE_DERIVE</code>,
+      <code>_CHAIN</code>, <code>_BIND</code> pick different mix schedules. This instrument flips a single
+      input bit and measures how many output bits move, round by round, over many seeded inputs.</p>
+
+    <div class="instrument">
+      <div class="instrument-bar">
+        <span class="dot"></span><span class="title">CuteHash · strict avalanche vs round depth</span>
+        <span class="spacer"></span>
+        <span class="readout">
+          <span>rounds <i id="cute-hash-r">7</i>/7</span>
+          <span>mean flip <i id="cute-hash-avg">—</i></span>
+          <span>ideal <b>0.500</b></span>
+          <span>trials <i id="cute-hash-tri">256</i></span>
+        </span>
+      </div>
+      <canvas id="cute-hash-canvas" width="920" height="420"></canvas>
+      <div class="controls">
+        <span class="ctl">rounds <input id="cute-hash-rounds" type="range" min="1" max="7" value="7"><b id="cute-hash-roundsv">7</b></span>
+        <span class="ctl">flipped input bit <input id="cute-hash-bit" type="range" min="0" max="127" value="19"><b id="cute-hash-bitv">19</b></span>
+        <span class="ctl">mode
+          <select id="cute-hash-mode">
+            <option value="2">DERIVE (0x02)</option>
+            <option value="3">CHAIN (0x03)</option>
+            <option value="4">BIND (0x04)</option>
+          </select></span>
+      </div>
+    </div>
+    <div class="caption"><b>The heatmap is the diffusion front:</b> each column is an output bit, each row a
+      round; brightness is P(flip) across trials. At round 1 a thin stripe moves near the injected bit; by
+      <b>round 7</b> the whole row saturates and the mean-flip readout sits on <code>0.500</code> — the
+      strict avalanche criterion. Fewer rounds leave a <span style="color:var(--rose)">structured, biased</span>
+      map (dark bands = recoverable correlation). Changing <b>mode</b> reseeds the schedule: same guarantee,
+      different bytes. <span class="src">Model reproduces cutehash.h's G-round structure; absolute rates are
+      schematic.</span></div>
+  </section>
+
+  <!-- ============ FIGURE III — FUSE CHAIN + CASCADE ============ -->
+  <section>
+    <div class="kicker"><span class="n">III</span> depo · access is a resource you spend, not a check you pass</div>
+    <h2>A fuse chain of depth N opens exactly N times, then never again.</h2>
+    <p class="prose">A <code>cc_fuse_chain</code> is built by hashing a random seed forward N times:
+      <code>f<sub>0</sub> → f<sub>1</sub> → … → f<sub>N</sub></code>, and only the tip <code>f<sub>N</sub></code>
+      is published. Each use reveals the <b>next preimage backward</b>; the verifier accepts iff
+      <code>CuteHash(preimage) == tip</code>, then advances the tip. The chain is one-way, so an exhausted
+      fuse cannot be rewound or extended (<code>CC_FUSE_MAX_DEPTH = 65535</code>). depo binds this to a file
+      via <code>DEPO_FLAG_FUSED</code>. The right panel shows the paired <b>cascade</b>: signing keys are
+      distorted per epoch and <code>cc_cascade_derive_epoch</code> replays from zero — cost <b>O(epoch)</b>.</p>
+
+    <div class="instrument">
+      <div class="instrument-bar">
+        <span class="dot"></span><span class="title">Fuse hash-chain · consumption + cascade epoch cost</span>
+        <span class="spacer"></span>
+        <span class="readout">
+          <span>depth <i id="cute-fuse-depth">24</i></span>
+          <span>remaining <i id="cute-fuse-rem">24</i></span>
+          <span>burned <i id="cute-fuse-burn">0</i></span>
+          <span>tip <b id="cute-fuse-tip">—</b></span>
+        </span>
+      </div>
+      <canvas id="cute-fuse-canvas" width="920" height="360"></canvas>
+      <div class="controls">
+        <span class="ctl">depth N <input id="cute-fuse-depthc" type="range" min="4" max="48" value="24"><b id="cute-fuse-depthv">24</b></span>
+        <button id="cute-fuse-play" class="play" aria-pressed="false">▶ burn fuses</button>
+        <button id="cute-fuse-step">burn 1</button>
+        <button id="cute-fuse-reset">reset chain</button>
+        <span class="ctl">epoch_len <input id="cute-fuse-epoch" type="range" min="0" max="100" value="40"><b id="cute-fuse-epochv">3600s</b></span>
+      </div>
+    </div>
+    <div class="caption"><b>Left is the ledger:</b> lit links are spent, the moving <span style="color:var(--amber)">tip</span>
+      is the only value a verifier stores; once it reaches <code>f<sub>0</sub></code> the container is dead —
+      <span style="color:var(--rose)">EXHAUSTED</span>, no refill (only a fuse-box re-key can mint a fresh
+      chain). <b>Right:</b> replay cost climbs linearly with the current epoch, which is why long-lived
+      cascades checkpoint via <code>cc_cascade_advance_from</code> instead of deriving from zero each time.
+      <span class="src">fuse.h · cascade.h · depo.h §fuse-box.</span></div>
+  </section>
+
+  <!-- ============ FIGURE IV — WAL TAIL READ ============ -->
+  <section>
+    <div class="kicker"><span class="n">IV</span> container · the answer lives at the tail, in cleartext</div>
+    <h2>The WAL rail tells you what's inside without decrypting a byte.</h2>
+    <p class="prose">Every <code>.cute</code> file can carry a Write-Ahead Log appended at EOF: a
+      <code>"WALR"</code> footer magic, a fixed <b>64-byte summary</b>, and a backward-scannable run of
+      <b>128-byte entries</b> — each hash-chained to the previous via an 8-byte <code>prev_hash</code>. Asking
+      "what content type / size / layers?" is an <b>O(1) tail read</b> at ~<code>3.6 ns</code>; the same answer
+      via <code>cc_container_open</code> must decompress the whole payload at ~<code>712 µs</code> — the
+      README's measured <b>1,228×</b>. The strip below is the on-disk layout; the bars are that gap; the
+      chain toggle shows what tamper detection catches.</p>
+
+    <div class="instrument">
+      <div class="instrument-bar">
+        <span class="dot"></span><span class="title">WAL rail · byte map · tail-read vs full-open</span>
+        <span class="spacer"></span>
+        <span class="readout">
+          <span>entries <i id="cute-wal-n">128</i></span>
+          <span>tail read <i id="cute-wal-tail">3.6 ns</i></span>
+          <span>full open <i id="cute-wal-full">—</i></span>
+          <span>speedup <i id="cute-wal-sp">—</i></span>
+        </span>
+      </div>
+      <canvas id="cute-wal-canvas" width="920" height="420"></canvas>
+      <div class="controls">
+        <span class="ctl">entries <input id="cute-wal-count" type="range" min="1" max="512" step="1" value="128"><b id="cute-wal-countv">128</b></span>
+        <span class="ctl">payload <input id="cute-wal-size" type="range" min="0" max="100" value="55"><b id="cute-wal-sizev">1 MiB</b></span>
+        <button id="cute-wal-tamper" aria-pressed="false">tamper an entry</button>
+      </div>
+    </div>
+    <div class="caption"><b>Identity, not marketing:</b> the tail read touches one <code>cc_wal_summary</code>
+      (64 B) at the end — its cost is flat regardless of payload size, while full-open scales with the
+      compressed bytes it must expand. The <span class="src">prev_hash</span> links draw the integrity chain;
+      hit <b>tamper</b> and one edited entry breaks every link downstream — <code>cc_wal_verify_chain</code>
+      returns non-zero at the first mismatch (<span class="src">wal.h · SHA3-256 content hash</span>).
+      <span class="src">The 3.6 ns tail read and 1,228× figure are the README's measured anchors; the
+      full-open bar's scaling with payload size is schematic extrapolation.</span></div>
+  </section>
+
+  <!-- ============ CLOSING ============ -->
+  <section>
+    <div class="kicker"><span class="n">·</span> invariants the .cute format holds</div>
+    <h2>What every module and layer change must preserve.</h2>
+    <div class="rules">
+      <div class="rule"><div class="n">§1</div><div class="h">Layers stack, order is fixed</div>
+        <p>press then crypt: <code>CC_LAYER_COMPRESSED | CC_LAYER_ENCRYPTED</code>. Encrypt-then-compress is never emitted — you can't compress ciphertext.</p></div>
+      <div class="rule"><div class="n">§2</div><div class="h">One-way chains stay one-way</div>
+        <p>Fuse chains and cascade epochs advance only forward. An exhausted fuse or a past epoch is unrecoverable by construction — no rewind API exists.</p></div>
+      <div class="rule"><div class="n">§3</div><div class="h">The tail is cleartext truth</div>
+        <p>WAL summary answers type/size/layers without touching the payload. It is hash-chained, so it is fast <i>and</i> tamper-evident, never one at the cost of the other.</p></div>
+      <div class="rule"><div class="n">§4</div><div class="h">Domain separation is structural</div>
+        <p>CuteHash namespace replaces the IV; <code>CC_CUTE_MODE_*</code> selects the schedule. Two subsystems never collide because they never share a namespace.</p></div>
+      <div class="rule"><div class="n">§5</div><div class="h">Zero external dependencies</div>
+        <p>One C11 library, per-arch ASM with C fallbacks (aarch64 · x86_64 · MSVC). CSPRNG comes from the OS; nothing is vendored in.</p></div>
+      <div class="rule"><div class="n">§6</div><div class="h">Heuristics never lose data</div>
+        <p>press falls back to RAW when rANS would inflate; the container records the actual block type. Round-trip is exact for every path.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>Pipeline in one line:</b> bytes → press (4-stream rANS / LZ) → crypt (AES-256-GCM keyed by a
+      CuteHash cascade) → <code>.cute</code> container with stacked layer flags → WAL summary appended at the
+      tail for O(1) introspection, fuse-metered by depo.</p>
+    <p style="margin-top:12px">press: <b>include/cutecontainer/press.h</b> · hash: <b>crypt/cutehash.h</b> ·
+      fuse+cascade: <b>crypt/fuse.h · crypt/cascade.h</b> · depo: <b>depo.h</b> · WAL: <b>wal.h</b> ·
+      overview: <b>cc-README.md · docs/cutecontainer-system-manual.html</b>.
+      Toggle theme — instrument in the dark, blueprint in the light.</p>
+  </footer>
+
+</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function fit(c){
+    var rect=c.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+    var w=Math.max(320,Math.round(rect.width)), h=Math.round(w*(c.height/c.width));
+    if(c._cssW===w) return c.getContext("2d");
+    c._cssW=w; c.width=Math.round(w*dpr); c.height=Math.round(h*dpr); c.style.height=h+"px";
+    var ctx=c.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0); c._logW=w; c._logH=h; return ctx;
+  }
+  function rng(seed){ var s=(seed>>>0)||1; return function(){ s=(s*1664525+1013904223)>>>0; return s/4294967296; }; }
+  function gauss(r){ var u=Math.max(1e-9,r()), v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(6.2831853*v); }
+  function fmt(x,d){ return (x>=0?"":"")+x.toFixed(d==null?2:d); }
+
+  // shared: axis frame with ticks; box in css px
+  function frame(ctx, box, opts){
+    ctx.strokeStyle=css("--line"); ctx.lineWidth=1;
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle=css("--grid");
+    var nx=opts.nx||4, ny=opts.ny||4, i;
+    for(i=1;i<nx;i++){ var gx=box.x+box.w*i/nx; ctx.beginPath(); ctx.moveTo(gx,box.y); ctx.lineTo(gx,box.y+box.h); ctx.stroke(); }
+    for(i=1;i<ny;i++){ var gy=box.y+box.h*i/ny; ctx.beginPath(); ctx.moveTo(box.x,gy); ctx.lineTo(box.x+box.w,gy); ctx.stroke(); }
+    ctx.fillStyle=css("--text-dim"); ctx.font="10.5px "+css("--mono");
+    if(opts.title){ ctx.textAlign="left"; ctx.fillStyle=css("--text"); ctx.font="11px "+css("--mono"); ctx.fillText(opts.title, box.x, box.y-8); }
+    ctx.fillStyle=css("--text-dim"); ctx.font="10.5px "+css("--mono");
+    if(opts.xlabel){ ctx.textAlign="center"; ctx.fillText(opts.xlabel, box.x+box.w/2, box.y+box.h+26); }
+    if(opts.ylabel){ ctx.save(); ctx.translate(box.x-34, box.y+box.h/2); ctx.rotate(-Math.PI/2);
+      ctx.textAlign="center"; ctx.fillText(opts.ylabel, 0, 0); ctx.restore(); }
+  }
+  function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+  /* ==================== FIGURE I — press / rANS ==================== */
+  (function(){
+    var c=document.getElementById("cute-press-canvas"); if(!c) return;
+    var N=256, SCALE=4096;
+    var skew=document.getElementById("cute-press-skew"), skewv=document.getElementById("cute-press-skewv");
+    var reseed=document.getElementById("cute-press-reseed");
+    var hEl=document.getElementById("cute-press-h"), bitsEl=document.getElementById("cute-press-bits"),
+        ratioEl=document.getElementById("cute-press-ratio"), typeEl=document.getElementById("cute-press-type");
+    var seed=0xC0DE;
+
+    // deterministic per-symbol weights; skew concentrates mass on a few symbols
+    function weights(s){ var r=rng(seed); var w=[]; for(var i=0;i<N;i++){
+      var zipf=Math.pow(i+1,-(0.15+2.6*s));          // heavy tail as skew→1
+      w.push(zipf*(0.5+r())); } return w; }
+    // normalize to probabilities, then quantize to SCALE with min 1
+    function quantize(p){ var f=new Array(N), used=0;
+      for(var i=0;i<N;i++){ f[i]=Math.max(1,Math.round(p[i]*SCALE)); used+=f[i]; }
+      // trim overflow off the largest slot so Σf == SCALE
+      var over=used-SCALE, big=0; for(var j=1;j<N;j++) if(f[j]>f[big]) big=j;
+      f[big]-=over; if(f[big]<1) f[big]=1; return f; }
+
+    function render(){
+      var ctx=fit(c), CW=c._logW, CH=c._logH; ctx.clearRect(0,0,CW,CH);
+      var s=+skew.value/100; skewv.textContent=s.toFixed(2);
+      var w=weights(s), tot=0; for(var i=0;i<N;i++) tot+=w[i];
+      var p=w.map(function(x){return x/tot;});
+      var f=quantize(p);
+      // Shannon entropy and quantized rANS cost
+      var H=0, bits=0;
+      for(i=0;i<N;i++){ if(p[i]>0){ H-=p[i]*Math.log(p[i])/Math.LN2;
+        bits += p[i]*(Math.log(SCALE/f[i])/Math.LN2); } }
+      var raw=8.0, useRans = bits < raw-0.05;
+      var effective = useRans ? bits : raw;
+      var ratio = raw/effective;
+
+      var gap=52, pad=52, top=28, bot=52, pw=(CW-pad-gap-24)/2, ph=CH-top-bot;
+      var A={x:pad,y:top,w:pw,h:ph}, B={x:pad+pw+gap,y:top,w:pw,h:ph};
+
+      // Panel A: sorted symbol probability spectrum (log)
+      frame(ctx,A,{nx:4,ny:4,title:"symbol frequency (sorted, log)",xlabel:"rank",ylabel:"log10 p"});
+      var ps=p.slice().sort(function(a,b){return b-a;});
+      var maxL=Math.log10(ps[0]+1e-12), minL=Math.log10(ps[N-1]+1e-12);
+      function AX(r){ return A.x+A.w*r/(N-1); }
+      function AY(v){ var l=Math.log10(v+1e-12); return A.y+A.h*(1-(l-minL)/(maxL-minL)); }
+      ctx.beginPath(); ctx.moveTo(AX(0),A.y+A.h);
+      for(var r0=0;r0<N;r0++) ctx.lineTo(AX(r0),AY(ps[r0])); ctx.lineTo(AX(N-1),A.y+A.h); ctx.closePath();
+      ctx.fillStyle=css("--grid"); ctx.fill();
+      ctx.strokeStyle=css("--teal"); ctx.lineWidth=1.8; ctx.beginPath();
+      for(var r1=0;r1<N;r1++){ var x=AX(r1),y=AY(ps[r1]); if(r1===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);} ctx.stroke();
+      // quantization floor line: p == 1/scale (any symbol below rounds toward the min slot)
+      var fy=AY(1/SCALE);
+      ctx.strokeStyle=css("--amber-soft"); ctx.setLineDash([4,4]); ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(A.x,fy); ctx.lineTo(A.x+A.w,fy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=css("--amber"); ctx.font="9.5px "+css("--mono"); ctx.textAlign="right";
+      ctx.fillText("1/4096 slot floor", A.x+A.w-4, fy-4);
+
+      // Panel B: bits/sym vs skew — H line, rANS curve, raw ceiling, marker
+      frame(ctx,B,{nx:5,ny:4,title:"coding cost vs skew",xlabel:"skew",ylabel:"bits / symbol"});
+      function BX(sv){ return B.x+B.w*sv; } function BY(b){ return B.y+B.h*(1-b/8); }
+      // precompute curves
+      var HH=[], RR=[];
+      for(var t=0;t<=40;t++){ var sv=t/40; var ww=weights(sv), tt=0; for(i=0;i<N;i++) tt+=ww[i];
+        var pp=ww.map(function(x){return x/tt;}); var ff=quantize(pp);
+        var h2=0,b2=0; for(i=0;i<N;i++){ if(pp[i]>0){ h2-=pp[i]*Math.log(pp[i])/Math.LN2; b2+=pp[i]*(Math.log(SCALE/ff[i])/Math.LN2); } }
+        HH.push({s:sv,v:h2}); RR.push({s:sv,v:Math.min(8,b2)}); }
+      // raw ceiling
+      ctx.strokeStyle=css("--steel"); ctx.setLineDash([5,4]); ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.moveTo(BX(0),BY(8)); ctx.lineTo(BX(1),BY(8)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=css("--steel"); ctx.font="9.5px "+css("--mono"); ctx.textAlign="left"; ctx.fillText("raw / LZ ceiling 8.0", BX(0.02),BY(8)+13);
+      // Shannon H
+      ctx.strokeStyle=css("--text-dim"); ctx.lineWidth=1.6; ctx.beginPath();
+      HH.forEach(function(pt,k){ var x=BX(pt.s),y=BY(pt.v); if(k===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
+      // rANS quantized
+      ctx.strokeStyle=css("--teal"); ctx.lineWidth=2.2; ctx.beginPath();
+      RR.forEach(function(pt,k){ var x=BX(pt.s),y=BY(pt.v); if(k===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
+      // marker
+      ctx.strokeStyle=css("--amber-soft"); ctx.setLineDash([4,4]); ctx.beginPath();
+      ctx.moveTo(BX(s),B.y+B.h); ctx.lineTo(BX(s),BY(effective)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=css(useRans?"--amber":"--rose"); ctx.beginPath(); ctx.arc(BX(s),BY(effective),4,0,6.2832); ctx.fill();
+      // legend + y ticks
+      ctx.font="9.5px "+css("--mono"); ctx.textAlign="left";
+      ctx.fillStyle=css("--text-dim"); ctx.fillText("— Shannon H", BX(0.55),B.y+14);
+      ctx.fillStyle=css("--teal"); ctx.fillText("— rANS (12-bit)", BX(0.55),B.y+28);
+      ctx.fillStyle=css("--text-dim"); ctx.textAlign="right";
+      [0,2,4,6,8].forEach(function(v){ ctx.fillText(v.toFixed(0), B.x-5, BY(v)+3); });
+
+      hEl.textContent=H.toFixed(2); bitsEl.textContent=bits.toFixed(2);
+      ratioEl.textContent=ratio.toFixed(2)+"×"; ratioEl.style.color=ratio>1.5?css("--good"):css("--amber");
+      typeEl.textContent=useRans?"RANS":"RAW"; typeEl.style.color=useRans?css("--teal"):css("--rose");
+    }
+    skew.addEventListener("input",render);
+    reseed.addEventListener("click",function(){ seed=(seed*1103515245+12345)>>>0; render(); });
+    window.addEventListener("resize",render); render();
+  })();
+
+  /* ==================== FIGURE II — CuteHash avalanche ==================== */
+  (function(){
+    var c=document.getElementById("cute-hash-canvas"); if(!c) return;
+    var OUT=128, TRIALS=256;
+    var roundsC=document.getElementById("cute-hash-rounds"), roundsV=document.getElementById("cute-hash-roundsv");
+    var bitC=document.getElementById("cute-hash-bit"), bitV=document.getElementById("cute-hash-bitv");
+    var modeSel=document.getElementById("cute-hash-mode");
+    var rEl=document.getElementById("cute-hash-r"), avgEl=document.getElementById("cute-hash-avg"), triEl=document.getElementById("cute-hash-tri");
+
+    // toy ARX over 16 uint32 words with BLAKE rotations (16,12,8,7)
+    var ROT=[16,12,8,7];
+    function rotr(x,n){ return ((x>>>n)|(x<<(32-n)))>>>0; }
+    function G(v,a,b,cc,d){
+      v[a]=(v[a]+v[b])>>>0; v[d]=rotr(v[d]^v[a],ROT[0]);
+      v[cc]=(v[cc]+v[d])>>>0; v[b]=rotr(v[b]^v[cc],ROT[1]);
+      v[a]=(v[a]+v[b])>>>0; v[d]=rotr(v[d]^v[a],ROT[2]);
+      v[cc]=(v[cc]+v[d])>>>0; v[b]=rotr(v[b]^v[cc],ROT[3]);
+    }
+    function permute(v,ns){ // mode-dependent schedule tweak via namespace add
+      for(var i=0;i<16;i++) v[i]=(v[i]+ns[i&7])>>>0;
+    }
+    function compress(words, R, ns){
+      var v=words.slice(0);
+      for(var rnd=0; rnd<R; rnd++){
+        // column step
+        G(v,0,4,8,12); G(v,1,5,9,13); G(v,2,6,10,14); G(v,3,7,11,15);
+        // diagonal step
+        G(v,0,5,10,15); G(v,1,6,11,12); G(v,2,7,8,13); G(v,3,4,9,14);
+        permute(v, ns.map(function(x){return rotr(x, (rnd+1)&31);}));
+      }
+      return v;
+    }
+    function outBits(v){ // fold 16 words → OUT (128) output bits
+      var b=new Uint8Array(OUT);
+      for(var i=0;i<OUT;i++){ var w=v[(i>>>5)&15]; b[i]=(w>>>(i&31))&1; }
+      return b;
+    }
+    // accumulate flip probability grid [round][outbit]
+    function computeGrid(flipBit, mode){
+      var grid=[]; for(var rr=1;rr<=7;rr++) grid.push(new Float64Array(OUT));
+      var ns=[]; var nsr=rng(0xCC00CC00 ^ (mode*0x9E37)); for(var k=0;k<8;k++) ns.push((nsr()*4294967296)>>>0);
+      var r=rng(0x51E7 ^ (mode<<8));
+      for(var t=0;t<TRIALS;t++){
+        var w0=[]; for(var i=0;i<16;i++) w0.push((r()*4294967296)>>>0);
+        var w1=w0.slice(0); var wi=(flipBit>>>5)&15; w1[wi]=(w1[wi]^(1<<(flipBit&31)))>>>0;
+        for(var R=1;R<=7;R++){
+          var a=outBits(compress(w0,R,ns)), b=outBits(compress(w1,R,ns));
+          var g=grid[R-1]; for(var j=0;j<OUT;j++) if(a[j]!==b[j]) g[j]++;
+        }
+      }
+      for(rr=0;rr<7;rr++){ for(i=0;i<OUT;i++) grid[rr][i]/=TRIALS; }
+      return grid;
+    }
+    var cache={};
+    function getGrid(flipBit,mode){ var key=flipBit+":"+mode; if(!cache[key]) cache[key]=computeGrid(flipBit,mode); return cache[key]; }
+
+    function heatColor(ctx,p){ // 0→dark, 0.5→amber, deviation→rose tint
+      var dev=Math.abs(p-0.5)*2; // 0 at ideal, 1 at fully biased
+      var amp=1-dev;
+      return "rgba("+Math.round(255*(0.35+0.65*p))+","+Math.round(120+90*amp)+","+Math.round(60+120*dev)+","+(0.25+0.75*p)+")";
+    }
+
+    function render(){
+      var ctx=fit(c), CW=c._logW, CH=c._logH; ctx.clearRect(0,0,CW,CH);
+      var R=+roundsC.value; roundsV.textContent=R;
+      var fb=+bitC.value; bitV.textContent=fb;
+      var mode=+modeSel.value;
+      var grid=getGrid(fb,mode);
+      rEl.textContent=R; triEl.textContent=TRIALS;
+
+      var pad=54, top=30, bot=88;
+      var A={x:pad,y:top,w:CW-pad-24,h:CH-top-bot-70};
+      // heatmap: 7 rows (round 1..7) × OUT cols, only up to R shown lit
+      frame(ctx,A,{nx:8,ny:7,title:"P(output bit flips) · row = round, col = output bit",xlabel:"output bit",ylabel:"round"});
+      var cw=A.w/OUT, rh=A.h/7;
+      for(var rr=0;rr<7;rr++){
+        var lit = rr < R;
+        for(var i=0;i<OUT;i++){
+          var p=grid[rr][i];
+          if(lit){ ctx.fillStyle=heatColor(ctx,p); }
+          else { ctx.fillStyle="rgba(120,130,128,0.05)"; }
+          ctx.fillRect(A.x+i*cw, A.y+rr*rh, cw+0.6, rh+0.6);
+        }
+      }
+      // row labels + current-round highlight
+      ctx.font="9.5px "+css("--mono"); ctx.textAlign="right"; ctx.fillStyle=css("--text-dim");
+      for(rr=0;rr<7;rr++) ctx.fillText("r"+(rr+1), A.x-6, A.y+rr*rh+rh/2+3);
+      ctx.strokeStyle=css("--amber"); ctx.lineWidth=1.6;
+      ctx.strokeRect(A.x, A.y+(R-1)*rh, A.w, rh);
+      // flipped-bit marker
+      ctx.fillStyle=css("--teal"); ctx.beginPath();
+      ctx.moveTo(A.x+fb*cw+cw/2, A.y+A.h+4); ctx.lineTo(A.x+fb*cw+cw/2-4, A.y+A.h+12); ctx.lineTo(A.x+fb*cw+cw/2+4, A.y+A.h+12); ctx.closePath(); ctx.fill();
+
+      // bottom: mean avalanche vs round bar
+      var By=A.y+A.h+52, Bh=42, Bw=A.w;
+      ctx.fillStyle=css("--text"); ctx.font="11px "+css("--mono"); ctx.textAlign="left";
+      ctx.fillText("mean flip fraction per round  (ideal = 0.500)", A.x, By-8);
+      var mean=[]; for(rr=0;rr<7;rr++){ var m=0; for(i=0;i<OUT;i++) m+=grid[rr][i]; mean.push(m/OUT); }
+      var bw=Bw/7;
+      // ideal line
+      var idealY=By + Bh*(1-0.5/0.6);
+      ctx.strokeStyle=css("--teal-dim"); ctx.setLineDash([4,3]); ctx.beginPath();
+      ctx.moveTo(A.x,idealY); ctx.lineTo(A.x+Bw,idealY); ctx.stroke(); ctx.setLineDash([]);
+      for(rr=0;rr<7;rr++){ var hh=Bh*(mean[rr]/0.6); var lit=rr<R;
+        ctx.fillStyle= lit ? (Math.abs(mean[rr]-0.5)<0.06?css("--good"):css("--amber")) : "rgba(120,130,128,0.15)";
+        ctx.globalAlpha=lit?0.9:1; roundRect(ctx,A.x+rr*bw+3,By+Bh-hh,bw-6,hh,3); ctx.fill(); ctx.globalAlpha=1;
+        ctx.fillStyle=css("--text-dim"); ctx.font="9px "+css("--mono"); ctx.textAlign="center";
+        ctx.fillText(mean[rr].toFixed(2), A.x+rr*bw+bw/2, By+Bh+12); }
+
+      var cur=mean[R-1];
+      avgEl.textContent=cur.toFixed(3);
+      avgEl.style.color=Math.abs(cur-0.5)<0.05?css("--good"):Math.abs(cur-0.5)<0.15?css("--amber"):css("--rose");
+    }
+    roundsC.addEventListener("input",render);
+    bitC.addEventListener("input",render);
+    modeSel.addEventListener("change",render);
+    window.addEventListener("resize",render); render();
+  })();
+
+  /* ==================== FIGURE III — fuse chain + cascade ==================== */
+  (function(){
+    var c=document.getElementById("cute-fuse-canvas"); if(!c) return;
+    var depthC=document.getElementById("cute-fuse-depthc"), depthV=document.getElementById("cute-fuse-depthv");
+    var play=document.getElementById("cute-fuse-play"), stepBtn=document.getElementById("cute-fuse-step"),
+        resetBtn=document.getElementById("cute-fuse-reset");
+    var epochC=document.getElementById("cute-fuse-epoch"), epochV=document.getElementById("cute-fuse-epochv");
+    var depthEl=document.getElementById("cute-fuse-depth"), remEl=document.getElementById("cute-fuse-rem"),
+        burnEl=document.getElementById("cute-fuse-burn"), tipEl=document.getElementById("cute-fuse-tip");
+    var depth=24, burned=0, playing=false, raf=0, gate=0;
+    // cheap deterministic 16-bit "cutehash" for display tips
+    function hash16(x){ x=(x^0xCC00)>>>0; x=(x*2654435761)>>>0; return (x>>>16)&0xffff; }
+    function tipHash(){ return ("0000"+hash16(0x51E7^(depth*131+burned)).toString(16)).slice(-4); }
+
+    function reset(){ burned=0; render(); }
+    function burn(){ if(burned<depth){ burned++; } render(); }
+
+    function render(){
+      var ctx=fit(c), CW=c._logW, CH=c._logH; ctx.clearRect(0,0,CW,CH);
+      depthV.textContent=depth; depthEl.textContent=depth;
+      var rem=depth-burned; remEl.textContent=rem; burnEl.textContent=burned; tipEl.textContent="0x"+tipHash();
+
+      var gap=48, pad=52, top=30, bot=48, pw=(CW-pad-gap-24)*0.60, pw2=(CW-pad-gap-24)*0.40;
+      var A={x:pad,y:top,w:pw,h:CH-top-bot}, B={x:pad+pw+gap,y:top,w:pw2,h:CH-top-bot};
+
+      // Panel A: chain of links f0..fN laid on a grid
+      frame(ctx,A,{nx:1,ny:1,title:"fuse chain  f0 → … → fN  (tip published; use reveals preimage backward)"});
+      var cols=8, rows=Math.ceil((depth+1)/cols);
+      var cwid=A.w/cols, rhei=Math.min(46,(A.h-10)/rows);
+      var ox=A.x+6, oy=A.y+10;
+      for(var i=0;i<=depth;i++){
+        var cx=ox+(i%cols)*cwid, cy=oy+Math.floor(i/cols)*rhei;
+        var r=Math.min(12,rhei*0.32);
+        var isTip=(i===depth), isBurned=(i>depth-burned) && !isTip && i>=depth-burned, spent=(i>=depth-burned);
+        // link i is "spent" when i in (depth-burned .. depth]
+        spent = i > depth-burned - 0 && i >= (depth-burned+1);
+        var lit = i >= (depth - burned + 1);
+        ctx.beginPath(); ctx.arc(cx+cwid*0.32, cy+rhei*0.42, r, 0,6.2832);
+        if(isTip){ ctx.fillStyle=css("--amber"); ctx.globalAlpha=0.9; ctx.fill(); ctx.globalAlpha=1;
+          ctx.strokeStyle=css("--amber"); ctx.lineWidth=1.5; ctx.stroke(); }
+        else if(lit){ ctx.fillStyle=css("--rose"); ctx.globalAlpha=0.35; ctx.fill(); ctx.globalAlpha=1;
+          ctx.strokeStyle=css("--rose"); ctx.lineWidth=1; ctx.stroke(); }
+        else { ctx.fillStyle=css("--teal"); ctx.globalAlpha=0.14; ctx.fill(); ctx.globalAlpha=1;
+          ctx.strokeStyle=css("--teal-dim"); ctx.lineWidth=1; ctx.stroke(); }
+        // arrow to next in row
+        if(i<depth && (i%cols)!==cols-1){ ctx.strokeStyle=css("--line"); ctx.beginPath();
+          ctx.moveTo(cx+cwid*0.32+r, cy+rhei*0.42); ctx.lineTo(cx+cwid*0.32+cwid-r, cy+rhei*0.42); ctx.stroke(); }
+        ctx.fillStyle=css("--text-dim"); ctx.font="8px "+css("--mono"); ctx.textAlign="center";
+        ctx.fillText(isTip?"tip":("f"+i), cx+cwid*0.32, cy+rhei*0.42+r+9);
+      }
+      // status
+      ctx.textAlign="left"; ctx.font="11px "+css("--mono");
+      if(rem<=0){ ctx.fillStyle=css("--rose"); ctx.fillText("EXHAUSTED — chain dead, no refill (fuse-box re-key only)", A.x+6, A.y+A.h-8); }
+      else { ctx.fillStyle=css("--teal"); ctx.fillText(rem+" fuse"+(rem===1?"":"s")+" remaining · verify: CuteHash(preimage)==tip", A.x+6, A.y+A.h-8); }
+
+      // Panel B: cascade epoch replay cost O(epoch)
+      var epochLen=[3600,1800,900,300,60][Math.min(4,Math.floor(+epochC.value/25))];
+      // map slider→ current epoch index (more elapsed epochs at smaller epoch_len)
+      var curEpoch=Math.round(2 + (+epochC.value/100)*46);
+      epochV.textContent=epochLen>=3600?"3600s":epochLen>=1800?"1800s":epochLen>=900?"900s":epochLen>=300?"300s":"60s";
+      frame(ctx,B,{nx:4,ny:4,title:"cascade replay cost",xlabel:"epoch",ylabel:"CuteHash calls"});
+      var maxE=48;
+      function BX(e){ return B.x+B.w*e/maxE; } function BY(v){ return B.y+B.h*(1-v/maxE); }
+      // O(epoch) line
+      ctx.strokeStyle=css("--violet"); ctx.lineWidth=2; ctx.beginPath();
+      for(var e=0;e<=maxE;e++){ var x=BX(e),y=BY(e); if(e===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);} ctx.stroke();
+      // checkpoint (advance_from) — flat cost reference
+      ctx.strokeStyle=css("--teal-dim"); ctx.setLineDash([4,3]); ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.moveTo(B.x,BY(3)); ctx.lineTo(B.x+B.w,BY(3)); ctx.stroke(); ctx.setLineDash([]);
+      // current-epoch marker
+      ctx.strokeStyle=css("--amber-soft"); ctx.setLineDash([4,4]); ctx.beginPath();
+      ctx.moveTo(BX(curEpoch),B.y+B.h); ctx.lineTo(BX(curEpoch),BY(curEpoch)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=css("--amber"); ctx.beginPath(); ctx.arc(BX(curEpoch),BY(curEpoch),4,0,6.2832); ctx.fill();
+      ctx.font="9.5px "+css("--mono"); ctx.textAlign="left";
+      ctx.fillStyle=css("--violet"); ctx.fillText("derive_epoch O(epoch)", B.x+6, B.y+14);
+      ctx.fillStyle=css("--teal"); ctx.fillText("advance_from O(1)", B.x+6, B.y+28);
+      ctx.fillStyle=css("--amber"); ctx.textAlign="right"; ctx.fillText("epoch "+curEpoch, BX(curEpoch)-6, BY(curEpoch)-6);
+
+      depthEl.textContent=depth;
+    }
+    function loop(){ if(!playing) return; if((gate++ % 12)===0){ if(depth-burned>0) burn(); else { setPlaying(false); return; } } raf=requestAnimationFrame(loop); }
+    function setPlaying(on){ playing=on; play.setAttribute("aria-pressed",String(on));
+      play.textContent=on?"❚❚ pause":"▶ burn fuses";
+      if(on){ if(reduce){ while(depth-burned>0) burned++; playing=false; play.setAttribute("aria-pressed","false"); play.textContent="▶ burn fuses"; render(); return; } loop(); } else cancelAnimationFrame(raf); }
+    depthC.addEventListener("input",function(){ depth=+depthC.value; if(burned>depth) burned=depth; render(); });
+    epochC.addEventListener("input",render);
+    play.addEventListener("click",function(){ setPlaying(!playing); });
+    stepBtn.addEventListener("click",function(){ if(playing) setPlaying(false); burn(); });
+    resetBtn.addEventListener("click",function(){ if(playing) setPlaying(false); reset(); });
+    window.addEventListener("resize",render); render();
+  })();
+
+  /* ==================== FIGURE IV — WAL tail read ==================== */
+  (function(){
+    var c=document.getElementById("cute-wal-canvas"); if(!c) return;
+    var countC=document.getElementById("cute-wal-count"), countV=document.getElementById("cute-wal-countv");
+    var sizeC=document.getElementById("cute-wal-size"), sizeV=document.getElementById("cute-wal-sizev");
+    var tamperBtn=document.getElementById("cute-wal-tamper");
+    var nEl=document.getElementById("cute-wal-n"), tailEl=document.getElementById("cute-wal-tail"),
+        fullEl=document.getElementById("cute-wal-full"), spEl=document.getElementById("cute-wal-sp");
+    var tamper=false, tamperIdx=3;
+
+    function fmtBytes(b){ if(b>=1048576) return (b/1048576).toFixed(b>=10485760?0:1)+" MiB";
+      if(b>=1024) return (b/1024).toFixed(0)+" KiB"; return b+" B"; }
+    function fmtTime(us){ if(us>=1000) return (us/1000).toFixed(2)+" ms"; if(us>=1) return us.toFixed(0)+" µs";
+      return (us*1000).toFixed(1)+" ns"; }
+
+    function render(){
+      var ctx=fit(c), CW=c._logW, CH=c._logH; ctx.clearRect(0,0,CW,CH);
+      var n=+countC.value; countV.textContent=n; nEl.textContent=n;
+      var payload=Math.round(Math.pow(10, 3 + (+sizeC.value/100)*4.3)); // ~1KiB .. ~20MiB
+      sizeV.textContent=fmtBytes(payload);
+
+      var lx=48, lw=CW-48-24;
+
+      // ---- top: WAL file layout ruler ----
+      var ly=34, lh=36;
+      ctx.fillStyle=css("--text"); ctx.font="11px "+css("--mono"); ctx.textAlign="left";
+      ctx.fillText("WAL rail  (wal.h · appended at EOF · backward-scannable · \"WALR\" magic)", lx, ly-10);
+      var regions=[
+        {w:0.05,l:"magic",s:"WALR 4B",col:"--steel"},
+        {w:0.55,l:"entries",s:n+" × 128 B",col:"--amber"},
+        {w:0.22,l:"summary",s:"64 B",col:"--teal"},
+        {w:0.05,l:"magic",s:"WALR 4B",col:"--steel"}
+      ];
+      var xx=lx; regions.forEach(function(rg){ var w=lw*rg.w;
+        ctx.fillStyle=css(rg.col); ctx.globalAlpha=0.22; roundRect(ctx,xx+1,ly,w-2,lh,4); ctx.fill();
+        ctx.globalAlpha=1; ctx.strokeStyle=css(rg.col); ctx.lineWidth=1; roundRect(ctx,xx+1,ly,w-2,lh,4); ctx.stroke();
+        ctx.fillStyle=css("--text"); ctx.font="10.5px "+css("--mono"); ctx.textAlign="center";
+        if(w>40) ctx.fillText(rg.l, xx+w/2, ly+15);
+        ctx.fillStyle=css("--text-dim"); ctx.font="9px "+css("--mono");
+        if(w>44) ctx.fillText(rg.s, xx+w/2, ly+28); xx+=w; });
+      // tail-read arrow into summary
+      var sumMid=lx+lw*(0.05+0.55+0.11);
+      ctx.strokeStyle=css("--teal"); ctx.lineWidth=1.5; ctx.beginPath();
+      ctx.moveTo(sumMid, ly+lh+16); ctx.lineTo(sumMid, ly+lh+2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sumMid-4,ly+lh+7); ctx.lineTo(sumMid+4,ly+lh+7); ctx.lineTo(sumMid,ly+lh+2); ctx.closePath(); ctx.fillStyle=css("--teal"); ctx.fill();
+      ctx.fillStyle=css("--teal"); ctx.font="9.5px "+css("--mono"); ctx.textAlign="center";
+      ctx.fillText("O(1) tail read", sumMid, ly+lh+28);
+
+      // ---- middle: one entry field map (128 B) with hash chain ----
+      var zy=ly+lh+52;
+      ctx.fillStyle=css("--text-dim"); ctx.font="10.5px "+css("--mono"); ctx.textAlign="left";
+      ctx.fillText("cc_wal_entry — 128 B fixed  ·  hash-chained by prev_hash[8]", lx, zy-8);
+      var fields=[
+        {w:0.06,l:"type",col:"--steel"},
+        {w:0.10,l:"ctype+flags",col:"--steel"},
+        {w:0.16,l:"orig/stored size",col:"--amber"},
+        {w:0.32,l:"content_hash[32]  (SHA3-256)",col:"--teal"},
+        {w:0.12,l:"prev_hash[8]",col:"--violet"},
+        {w:0.24,l:"pad → 128 B",col:"--line"}
+      ];
+      var fx=lx, feH=26;
+      fields.forEach(function(fd){ var w=lw*fd.w;
+        ctx.fillStyle=css(fd.col); ctx.globalAlpha=fd.col==="--line"?0.4:0.22; roundRect(ctx,fx+1,zy,w-2,feH,3); ctx.fill();
+        ctx.globalAlpha=1; ctx.strokeStyle=css(fd.col); roundRect(ctx,fx+1,zy,w-2,feH,3); ctx.stroke();
+        ctx.fillStyle=css("--text"); ctx.font="8.5px "+css("--mono"); ctx.textAlign="center";
+        if(w>48) ctx.fillText(fd.l, fx+w/2, zy+16); fx+=w; });
+
+      // hash-chain link row (small nodes)
+      var hy=zy+feH+30, nodes=Math.min(n,16), nw=lw/16;
+      ctx.fillStyle=css("--text-dim"); ctx.font="10px "+css("--mono"); ctx.textAlign="left";
+      ctx.fillText("prev_hash chain  (cc_wal_verify_chain)", lx, hy-10);
+      var broken=false;
+      for(var i=0;i<nodes;i++){
+        var cx=lx+i*nw+nw*0.32, cy=hy+8;
+        var isTamper=tamper && i===tamperIdx;
+        var downstreamBroken = tamper && i>=tamperIdx;
+        ctx.beginPath(); ctx.arc(cx,cy,7,0,6.2832);
+        ctx.fillStyle=css(isTamper?"--rose":(downstreamBroken?"--rose":"--teal")); ctx.globalAlpha=isTamper?0.85:(downstreamBroken?0.3:0.6);
+        ctx.fill(); ctx.globalAlpha=1; ctx.strokeStyle=css(downstreamBroken?"--rose":"--teal-dim"); ctx.stroke();
+        if(i>0){ ctx.strokeStyle=css((tamper&&i>tamperIdx)||(tamper&&i===tamperIdx)?"--rose":"--line");
+          ctx.setLineDash((tamper&&i>=tamperIdx)?[3,3]:[]); ctx.lineWidth=1.4; ctx.beginPath();
+          ctx.moveTo(lx+(i-1)*nw+nw*0.32+7, cy); ctx.lineTo(cx-7,cy); ctx.stroke(); ctx.setLineDash([]); }
+      }
+      if(n>16){ ctx.fillStyle=css("--text-dim"); ctx.font="9px "+css("--mono"); ctx.textAlign="left"; ctx.fillText("… ×"+n, lx+16*nw+2, hy+12); }
+      if(tamper){ ctx.fillStyle=css("--rose"); ctx.font="10px "+css("--mono"); ctx.textAlign="left";
+        ctx.fillText("✗ verify_chain fails at entry "+tamperIdx+" — every link downstream is invalid", lx, hy+34); }
+      else { ctx.fillStyle=css("--good"); ctx.font="10px "+css("--mono"); ctx.textAlign="left";
+        ctx.fillText("✓ chain intact — all prev_hash links consistent", lx, hy+34); }
+
+      // ---- bottom: latency bars, tail read vs full open ----
+      var by=hy+58, bw=lw;
+      // tail read is flat ~3.6 ns; full open scales with payload (decompress)
+      var tailUs=0.0036;
+      var fullUs=Math.max(4, payload/1048576 * 712); // ~712 µs at 1 MiB
+      var speed=fullUs/tailUs;
+      var maxT=fullUs;
+      function bar(y,label,val,col,txt){
+        ctx.fillStyle=css("--text-dim"); ctx.font="10.5px "+css("--mono"); ctx.textAlign="left"; ctx.fillText(label, lx, y-5);
+        ctx.fillStyle=css("--panel-2"); roundRect(ctx,lx,y,bw,18,4); ctx.fill();
+        var wv=bw*Math.max(0.004, Math.log10(val*1000+1)/Math.log10(maxT*1000+1));
+        ctx.fillStyle=css(col); ctx.globalAlpha=0.85; roundRect(ctx,lx,y,Math.max(4,wv),18,4); ctx.fill(); ctx.globalAlpha=1;
+        ctx.fillStyle=css("--text"); ctx.font="10.5px "+css("--mono"); ctx.textAlign="right"; ctx.fillText(txt, lx+bw-6, y+13);
+      }
+      ctx.fillStyle=css("--text"); ctx.font="11px "+css("--mono"); ctx.textAlign="left";
+      ctx.fillText("introspection latency  (log scale)", lx, by-14);
+      bar(by,    "cc_wal_summary tail read", tailUs, "--teal", fmtTime(tailUs));
+      bar(by+40, "cc_container_open (decompress "+fmtBytes(payload)+")", fullUs, "--amber", fmtTime(fullUs)+"  ·  "+Math.round(speed).toLocaleString()+"× slower");
+
+      tailEl.textContent=fmtTime(tailUs);
+      fullEl.textContent=fmtTime(fullUs);
+      spEl.textContent=Math.round(speed).toLocaleString()+"×";
+      spEl.style.color=speed>100?css("--good"):css("--amber");
+    }
+    countC.addEventListener("input",render);
+    sizeC.addEventListener("input",render);
+    tamperBtn.addEventListener("click",function(){ tamper=!tamper; tamperBtn.setAttribute("aria-pressed",String(tamper));
+      tamperBtn.textContent=tamper?"tamper cleared ✗":"tamper an entry";
+      tamperBtn.style.color=tamper?css("--rose"):""; tamperBtn.style.borderColor=tamper?css("--rose"):""; render(); });
+    window.addEventListener("resize",render); render();
+  })();
+
+})();
+</script>
