@@ -117,13 +117,13 @@
 <div class="wrap">
 
   <header>
-    <div class="eyebrow">cutecontainer · stereo-spear primer · v1</div>
+    <div class="eyebrow">cutecontainer · library visual · v1</div>
     <h1>The <em>.cute</em> container,<br>opened on the bench.</h1>
     <p class="lede">cutecontainer is one dependency-free C11 library that presses, encrypts, films, and
       archives bytes into a single stackable <code>.cute</code> file. The four instruments below are the
       actual mechanics — the <b>4-stream rANS</b> entropy coder, the <b>7-round CuteHash ARX</b> core, the
       one-way <b>fuse hash-chain</b> that meters access, and the <b>WAL tail-read</b> that answers "what's in
-      this file?" in nanoseconds — read straight off the public headers, not a pitch.</p>
+      this file?" in nanoseconds — read from the public headers.</p>
     <p class="abstract"><b>Scope.</b> All plotted data is synthetic-but-deterministic (seeded RNG),
       chosen to reproduce the qualitative regime. Constants, byte layouts, and rotation schedules are taken
       verbatim from <span class="tl">include/cutecontainer/press.h</span>,
@@ -134,8 +134,8 @@
 
   <!-- ============ FIGURE I — PRESS / rANS ============ -->
   <section>
-    <div class="kicker"><span class="n">I</span> press · why the entropy floor is 12 bits wide, not infinite</div>
-    <h2>rANS spends the Shannon bits — quantized to a 4096-slot table.</h2>
+    <div class="kicker"><span class="n">I</span> press · frequency quantization and the 12-bit table</div>
+    <h2>rANS coding cost relative to Shannon entropy, quantized to a 4096-slot table.</h2>
     <p class="prose">The <code>cp_</code> press codec normalizes every 256-symbol block frequency to a
       <b>12-bit</b> total (<code>CP_RANS_SCALE = 1&lt;&lt;12 = 4096</code>) and codes it with <b>4 interleaved
       rANS streams</b> over 256&nbsp;KiB blocks. Coding cost per symbol is
@@ -175,8 +175,8 @@
 
   <!-- ============ FIGURE II — CUTEHASH AVALANCHE ============ -->
   <section>
-    <div class="kicker"><span class="n">II</span> crypt · seven ARX rounds are exactly enough to lose the input</div>
-    <h2>CuteHash diffuses one flipped bit into half the output.</h2>
+    <div class="kicker"><span class="n">II</span> crypt · bit diffusion across seven ARX rounds</div>
+    <h2>CuteHash diffuses one flipped input bit toward half the output bits.</h2>
     <p class="prose">CuteHash is the ARX compression core under the cascade and fuse systems: fixed 64-byte
       input, 32-byte output, a BLAKE-style <code>G</code> function with rotation constants
       <b>(16, 12, 8, 7)</b>, run for <b>7 rounds</b> of alternating column + diagonal mixing. The namespace
@@ -218,8 +218,8 @@
 
   <!-- ============ FIGURE III — FUSE CHAIN + CASCADE ============ -->
   <section>
-    <div class="kicker"><span class="n">III</span> depo · access is a resource you spend, not a check you pass</div>
-    <h2>A fuse chain of depth N opens exactly N times, then never again.</h2>
+    <div class="kicker"><span class="n">III</span> depo · fuse consumption and cascade epoch cost</div>
+    <h2>A fuse chain of depth N admits exactly N uses.</h2>
     <p class="prose">A <code>cc_fuse_chain</code> is built by hashing a random seed forward N times:
       <code>f<sub>0</sub> → f<sub>1</sub> → … → f<sub>N</sub></code>, and only the tip <code>f<sub>N</sub></code>
       is published. Each use reveals the <b>next preimage backward</b>; the verifier accepts iff
@@ -258,8 +258,8 @@
 
   <!-- ============ FIGURE IV — WAL TAIL READ ============ -->
   <section>
-    <div class="kicker"><span class="n">IV</span> container · the answer lives at the tail, in cleartext</div>
-    <h2>The WAL rail tells you what's inside without decrypting a byte.</h2>
+    <div class="kicker"><span class="n">IV</span> container · WAL tail-read introspection</div>
+    <h2>The WAL rail reports file contents without decrypting the payload.</h2>
     <p class="prose">Every <code>.cute</code> file can carry a Write-Ahead Log appended at EOF: a
       <code>"WALR"</code> footer magic, a fixed <b>64-byte summary</b>, and a backward-scannable run of
       <b>128-byte entries</b> — each hash-chained to the previous via an 8-byte <code>prev_hash</code>. Asking
@@ -286,13 +286,47 @@
         <button id="cute-wal-tamper" aria-pressed="false">tamper an entry</button>
       </div>
     </div>
-    <div class="caption"><b>Identity, not marketing:</b> the tail read touches one <code>cc_wal_summary</code>
+    <div class="caption"><b>How to read it:</b> the tail read touches one <code>cc_wal_summary</code>
       (64 B) at the end — its cost is flat regardless of payload size, while full-open scales with the
       compressed bytes it must expand. The <span class="src">prev_hash</span> links draw the integrity chain;
       hit <b>tamper</b> and one edited entry breaks every link downstream — <code>cc_wal_verify_chain</code>
       returns non-zero at the first mismatch (<span class="src">wal.h · SHA3-256 content hash</span>).
       <span class="src">The 3.6 ns tail read and 1,228× figure are the README's measured anchors; the
       full-open bar's scaling with payload size is schematic extrapolation.</span></div>
+  </section>
+
+  <!-- ============ RESEARCH FOLLOW-UPS ============ -->
+  <section>
+    <div class="kicker"><span class="n">·</span> for researchers · open questions</div>
+    <h2>Research follow-ups.</h2>
+    <p class="prose">Open problems and next directions tied to the four instruments above. Each is concrete
+      enough to prototype against the existing headers and measure.</p>
+    <div class="rules">
+      <div class="rule"><div class="n">Q1</div><div class="h">Adaptive table width for press</div>
+        <p>The 12-bit <code>CP_RANS_SCALE</code> is fixed. Does a per-block choice of scale (e.g. 11–14 bits,
+          signalled in the block header) reduce total size once the larger <code>freq_table</code> and the
+          extra header bits are charged? Characterize the crossover skew where a wider table pays for itself.</p></div>
+      <div class="rule"><div class="n">Q2</div><div class="h">RAW/RANS decision quality</div>
+        <p>The fallback to <code>CP_BLOCK_TYPE_RAW</code> uses a per-block heuristic. Measure how far its
+          choices sit from the offline optimum (code each block both ways, pick the smaller) across real
+          corpora, and quantify the regret and the block sizes where it misfires.</p></div>
+      <div class="rule"><div class="n">Q3</div><div class="h">Round count vs. margin in CuteHash</div>
+        <p>The core runs 7 G-rounds. At what round does strict-avalanche bias fall below measurement noise
+          for each <code>CC_CUTE_MODE_*</code> schedule, and how much margin do the last rounds provide?
+          Test whether any mode's namespace-add schedule diffuses slower than the others.</p></div>
+      <div class="rule"><div class="n">Q4</div><div class="h">Cascade checkpoint placement</div>
+        <p>Epoch replay is O(epoch) via <code>cc_cascade_derive_epoch</code>, flattened by
+          <code>advance_from</code> checkpoints. For a given epoch arrival rate and storage budget, what
+          checkpoint spacing minimizes worst-case derivation cost? Compare fixed vs. exponential spacing.</p></div>
+      <div class="rule"><div class="n">Q5</div><div class="h">WAL entry width and scan cost</div>
+        <p>Entries are 128 B, hash-chained by an 8-byte <code>prev_hash</code>. Study how entry width and
+          summary layout trade tail-read latency against collision resistance of the truncated link, and
+          whether a wider <code>prev_hash</code> is warranted for long chains.</p></div>
+      <div class="rule"><div class="n">Q6</div><div class="h">Fuse depth under partial exposure</div>
+        <p>A <code>cc_fuse_chain</code> publishes only the tip and reveals preimages backward. Model an adversary
+          who observes a prefix of burned preimages: how does effective security scale with depth N and
+          <code>CC_FUSE_MAX_DEPTH</code>, and where does re-key cost dominate over deeper chains?</p></div>
+    </div>
   </section>
 
   <!-- ============ CLOSING ============ -->
