@@ -328,6 +328,11 @@ static int cmd_auto(const char *path)
     case CC_TYPE_CRYPT:
     case CC_TYPE_DEPO:
         return cmd_decompress(path);
+    case CC_TYPE_APP:
+        fprintf(stderr,
+                "%s is a runnable .cute app — open it with the engine "
+                "named in its meta (e.g. `isilly %s`).\n", path, path);
+        return 2;
     default:
         /* unknown format — compress it */
         return cmd_compress(path, CP_LEVEL_DEFAULT);
@@ -469,46 +474,44 @@ static int cmd_refresh(int argc, char **argv)
 {
     const char *file = NULL;
     const char *refresh_key = NULL;
+    const char *password = NULL;
     uint16_t new_fuses = 0;
-    int force = 0;
 
     for (int i = 0; i < argc; i++) {
         if ((!strcmp(argv[i], "-k") || !strcmp(argv[i], "--key")) && i + 1 < argc)
             refresh_key = argv[++i];
+        else if (!strcmp(argv[i], "-p") && i + 1 < argc)
+            password = argv[++i];
         else if (!strcmp(argv[i], "--fuses") && i + 1 < argc)
             new_fuses = (uint16_t)atoi(argv[++i]);
         else if (!strcmp(argv[i], "--force"))
-            force = 1;
+            ; /* accepted for compatibility; refresh is now a real re-key */
         else if (!file)
             file = argv[i];
     }
 
     if (!file || !refresh_key) {
         fprintf(stderr,
-            "usage: refresh -k <refresh-key> [--fuses N] [--force] <file.cute>\n"
+            "usage: refresh -k <refresh-key> [-p <master-password>] [--fuses N] <file.cute>\n"
             "  Requires the file to have been locked with --fuse-box and\n"
-            "  --refresh-key. With --fuses 0 (default) the fuse vault is\n"
-            "  restored to the file's original max_fuses.\n");
+            "  --refresh-key. Re-keys the payload and refills its fuses; the\n"
+            "  refresh key authorizes and the master password performs the\n"
+            "  re-key (prompted if -p is omitted). With --fuses 0 (default) the\n"
+            "  file is restored to its original max_fuses.\n");
         return 1;
     }
 
-    if (!force) {
-        fprintf(stderr,
-            "WARNING: refresh is currently incomplete in libcutecontainer.\n"
-            "         It rewrites the fuse chain header but does NOT re-encrypt\n"
-            "         the payload, so the file will be unreadable afterwards\n"
-            "         until the depo internals are extended to also re-key the\n"
-            "         payload under the new chain.\n"
-            "         Pass --force to proceed anyway (you'll need a backup).\n");
-        return 2;
+    static char pwbuf[256];
+    if (!password) {
+        fprintf(stderr, "master password: ");
+        if (!fgets(pwbuf, sizeof(pwbuf), stdin)) return 1;
+        pwbuf[strcspn(pwbuf, "\n")] = 0;
+        password = pwbuf;
     }
 
-    int rc = depo_fuse_refresh(file, refresh_key, new_fuses);
+    int rc = depo_fuse_refresh(file, password, refresh_key, new_fuses);
     if (rc != 0) { fprintf(stderr, "error: refresh failed (%d)\n", rc); return 1; }
     printf("refreshed %s\n", file);
-    fprintf(stderr,
-        "note: this build's refresh leaves the payload encrypted under the OLD\n"
-        "      chain — unlock will fail with \"invalid outer fuse preimage\".\n");
     return 0;
 }
 

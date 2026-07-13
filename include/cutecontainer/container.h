@@ -26,6 +26,7 @@ typedef enum {
     CC_TYPE_CRYPT   = 0x03,
     CC_TYPE_FILM    = 0x04,
     CC_TYPE_DEPO    = 0x05,
+    CC_TYPE_APP     = 0x06,  /* runnable application bundle (engine + entry in meta) */
 } cc_content_type;
 
 #define CC_LAYER_NONE        0x0000

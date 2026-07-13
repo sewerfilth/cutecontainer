@@ -29,6 +29,18 @@
 #ifndef _WIN32
 #include <sys/types.h>
 #include <unistd.h>
+#else
+/* Windows shims for the POSIX file APIs archive.c uses. The MSVC CRT
+ * keeps these under underscore-prefixed names and ignores the mode
+ * argument on mkdir / chmod; we paper over via macros so the bodies
+ * stay portable. localtime_r is replaced with localtime_s (swapped
+ * arg order). strdup likewise lives at _strdup on MSVC. */
+#include <direct.h>
+#include <io.h>
+#define mkdir(path, mode)           _mkdir(path)
+#define chmod(path, mode)           _chmod((path), (mode))
+#define localtime_r(timep, result)  (localtime_s((result), (timep)) == 0 ? (result) : NULL)
+#define strdup                       _strdup
 #endif
 
 #if defined(__APPLE__)

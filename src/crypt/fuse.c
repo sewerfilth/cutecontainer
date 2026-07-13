@@ -22,6 +22,9 @@ static void cc_randombytes(uint8_t *buf, size_t len) {
     (void)SecRandomCopyBytes(kSecRandomDefault, len, buf);
 }
 #elif defined(_WIN32)
+/* bcrypt.h needs Windows base types from windows.h before its own
+ * struct definitions parse on clang-cl. */
+#include <windows.h>
 #include <bcrypt.h>
 static void cc_randombytes(uint8_t *buf, size_t len) {
     BCryptGenRandom(NULL, buf, (ULONG)len, BCRYPT_USE_SYSTEM_PREFERRED_RNG);

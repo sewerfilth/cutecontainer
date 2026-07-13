@@ -5,6 +5,10 @@
 #include <stdio.h>
 
 #if defined(_WIN32)
+/* bcrypt.h drags in PUCHAR/ULONG/LPCWSTR which only get defined when
+ * windows.h is included first. Without it the cross-build (clang-cl
+ * against the cargo-xwin SDK) fails on bcrypt's struct definitions. */
+#include <windows.h>
 #include <bcrypt.h>
 #elif defined(__linux__)
 #include <sys/random.h>

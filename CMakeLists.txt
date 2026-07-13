@@ -75,6 +75,7 @@ set(CRYPT_SOURCES
     src/crypt/kyber.c
     src/crypt/pipe.c
     src/crypt/cutehash.c
+    src/crypt/cutehash_fallback.c
     src/crypt/cascade.c
     src/crypt/curve.c
     src/crypt/fuse.c
@@ -101,10 +102,15 @@ if(NOT MSVC)
         set(CRYPT_ASM
             asm/x86_64/crypt/aes256.S
             asm/x86_64/crypt/ntt.S
-            asm/x86_64/crypt/cascade/fe25519.S
-            asm/x86_64/crypt/cascade/scalarmult.S
-            asm/x86_64/crypt/cascade/cutehash.S
         )
+        # cascade asm uses Mach-O directives (.section __DATA,__const) — Apple only
+        if(APPLE)
+            list(APPEND CRYPT_ASM
+                asm/x86_64/crypt/cascade/fe25519.S
+                asm/x86_64/crypt/cascade/scalarmult.S
+                asm/x86_64/crypt/cascade/cutehash.S
+            )
+        endif()
         add_compile_definitions(CP_ARCH_X86_64 CC_ARCH_X86_64 CF_ARCH_X86_64)
     else()
         add_compile_definitions(CP_ARCH_GENERIC CC_ARCH_GENERIC CF_ARCH_GENERIC)
@@ -210,6 +216,12 @@ set(CORE_SOURCES
 if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
     # Switch / bare-metal: depo uses POSIX terminal I/O, mmap, etc.
     set(DEPO_SOURCES "")
+elseif(WIN32)
+    # Windows-MSVC: the full depo.c now builds via the shared/win_posix.h shim (POSIX file I/O +
+    # stubs for the CLI/archive helpers it doesn't need), so Rust consumers get the real buffer-crypto
+    # API (depo_opts_default / depo_encrypt_buf / depo_decrypt_buf / depo_info) for .cute profile
+    # export-import — not just the depo_stub's secure_zero/harden.
+    set(DEPO_SOURCES src/depo/depo.c)
 else()
     set(DEPO_SOURCES src/depo/depo.c)
 endif()
@@ -317,4 +329,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_SYSTEM_NAME 
     add_executable(test_volume tests/test_volume.c)
     target_link_libraries(test_volume cutecontainer)
     add_test(NAME volume COMMAND test_volume)
+
+    add_executable(test_fuse_refresh tests/test_fuse_refresh.c)
+    target_link_libraries(test_fuse_refresh cutecontainer)
+    add_test(NAME fuse_refresh COMMAND test_fuse_refresh)
 endif()

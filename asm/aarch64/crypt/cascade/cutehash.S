@@ -403,9 +403,8 @@ Lns_copy_a:
     mov     x4, #0
 Lns_copy_a_loop:
     ldrb    w5, [x1, x4]
-    strb    w5, [sp, #32]           /* ... need sp+32+x4 */
     add     x6, sp, #32
-    strb    w5, [x6, x4]
+    strb    w5, [x6, x4]            /* padded_a[x4] = ctx[x4] */
     add     x4, x4, #1
     cmp     x4, x3
     b.lt    Lns_copy_a_loop

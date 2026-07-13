@@ -148,17 +148,23 @@ int depo_join(const char *part0_path, const char *out_path);
 
 /* ---- Fuse management ---- */
 
-/* Refill fuses on a fuse-box-locked file using its delegated refresh key.
+/* Refill fuses on a fuse-box-locked file, re-keying the payload.
  *
- * INCOMPLETE — this rewrites the fuse chain in the header but does not
- * re-encrypt the payload, so the file becomes unreadable until the full
- * refresh implementation lands (it needs to decrypt the payload with the
- * current chain, generate a new chain, then re-encrypt under the new
- * chain — i.e. the lock path replayed). The wire-up is in place so the
- * GUI flow is testable end-to-end once that's done.
+ * The refresh_key authorizes the operation; the master_password performs the
+ * re-key. A fuse chain is one-way and cannot be rewound, and the payload is
+ * sealed under the master-password KDF (this format never populates a separate
+ * wrapped DEK), so a correct refresh must decrypt the payload, generate a fresh
+ * chain, and re-encrypt — the lock path replayed. This reuses the exact
+ * lock/unlock engine, so crypto/format/trailers are bit-identical to a normal
+ * lock; the FBOX refresh-key binding and original lock modes are preserved.
+ *
+ * Requires at least one fuse remaining (a fully-exhausted container can no
+ * longer be decrypted, hence not re-keyed). Not supported for folder or
+ * remote-fuse containers.
  *
  * new_fuses=0 restores to the file's original max_fuses. */
 int depo_fuse_refresh(const char *path,
+                      const char *master_password,
                       const char *refresh_key,
                       uint16_t new_fuses);
 

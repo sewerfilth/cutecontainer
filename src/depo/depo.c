@@ -98,15 +98,16 @@
 #include <string.h>
 #include <time.h>
 #include <fcntl.h>
-#include <getopt.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <windows.h>
+#include "../../../shared/win_posix.h" /* open/read/write/close/lseek/fsync/… */
+#else
+#include <getopt.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <termios.h>
 #include <pthread.h>
-#ifdef _WIN32
-#include <windows.h>
-#else
 #include <sys/mman.h>
 #include <sys/resource.h>
 #endif
@@ -732,8 +733,10 @@ static void secure_delete(const char *path) {
  * Uses posix_spawn with explicit argv to avoid shell injection.
  * No shell metacharacters are interpreted. */
 
+#ifndef _WIN32
 #include <spawn.h>
 #include <sys/wait.h>
+#endif
 
 extern char **environ;
 
@@ -1628,7 +1631,24 @@ static int fbox_verify_refresh_key(const char *key, const uint8_t *stored_hash) 
     return match;
 }
 
-/* do_fuse_refresh — refill fuses using the refresh key */
+/* Forward declarations — the refresh path re-keys by replaying the exact
+ * lock/unlock engine (decrypt → re-encrypt), so no crypto is re-implemented. */
+static int do_encrypt(const char *path, const cli_opts *opts);
+static int do_decrypt(const char *path, const cli_opts *opts);
+static int depo_make_tmpfile(const uint8_t *data, size_t len,
+                             char *path_out, size_t cap);
+
+/* do_fuse_refresh — re-key a fuse-box file and refill its fuses.
+ *
+ * A fuse chain cannot be rewound (it is a one-way hash chain) and the payload
+ * is sealed under the master-password KDF (the FBOX "renounced" envelope DEK is
+ * designed but not populated by the lock path, so there is no separate wrapped
+ * DEK to rotate). A correct refresh must therefore decrypt the payload with the
+ * master password, generate fresh chains, and re-encrypt — i.e. the lock path
+ * replayed. We do exactly that by driving the existing do_decrypt / do_encrypt
+ * engine, so the crypto, KDF, format and trailers are bit-identical to a normal
+ * lock and nothing is weakened. The refresh key gates authorization; the master
+ * password performs the re-key (as any genuine re-key must). */
 static int do_fuse_refresh(const char *path, const cli_opts *opts) {
     int quiet = opts->quiet;
     if (!quiet) fprintf(stderr, "\n  cutedepo — fuse refresh\n\n");
@@ -1694,105 +1714,148 @@ static int do_fuse_refresh(const char *path, const cli_opts *opts) {
         return 1;
     }
 
-    if (!quiet) {
-        fprintf(stderr, "  refresh key verified\n");
-        fprintf(stderr, "  fuses: %u/%u → %u/%u\n",
-                fuses_rem, max_fuses, max_fuses, max_fuses);
+    if (!quiet) fprintf(stderr, "  refresh key verified\n");
+
+    /* Re-keying replays the lock path, which cannot be done for feature
+     * profiles that require external state we don't have here. */
+    if (flags & FLAG_FOLDER) {
+        fprintf(stderr, "  error: fuse refresh not supported for folder containers\n");
+        free(data);
+        return 1;
     }
-
-    /* NOTE — refresh is incomplete in this build.
-     *
-     * It writes a new fuse chain into the header / vault, but the file's
-     * payload was encrypted using the *original* chain (each unlock
-     * rolls forward through the chain and re-encrypts the payload under
-     * the next step's keys). After refresh, the header advertises a new
-     * chain that the payload was never encrypted with, so unlock fails
-     * with "invalid outer fuse preimage".
-     *
-     * A correct refresh has to:
-     *   1. decrypt the current payload using current chain preimages
-     *      (requires the master password and a non-exhausted vault),
-     *   2. generate a new chain,
-     *   3. re-encrypt the payload under the new chain's keys,
-     *   4. then write the new vault and header.
-     *
-     * That's roughly the lock path replayed; it's substantial internals
-     * work that doesn't belong in this commit. The vault rewrite below
-     * is left in place so the wire-up is testable end-to-end when the
-     * full re-encrypt is added. The CLI `refresh` command and the GUI's
-     * Refresh fuses modal both warn the user about this. */
-
-    /* Generate new fuse chain */
-    cc_fuse_chain outer_chain, inner_chain;
-    cc_fuse_generate(&outer_chain, max_fuses, "cutedepo.fuse.outer");
-    cc_fuse_generate(&inner_chain, max_fuses, "cutedepo.fuse.inner");
-
-    /* Update header: reset fuses_remaining, update fuse_tip */
-    le16_put(data + HDR_FUSES_REM, max_fuses);
-    memcpy(data + 74, outer_chain.tip, CC_FUSE_HASH_LEN); /* fuse_tip at offset 74 */
-
-    /* Derive vault key from refresh key (placeholder — see note above). */
-    uint8_t refresh_vault_key[CC_AES256_KEY_LEN];
-    {
-        uint8_t rvk_in[256];
-        size_t rk_len = strlen(opts->do_refresh);
-        memcpy(rvk_in, opts->do_refresh, rk_len);
-        memcpy(rvk_in + rk_len, "cutedepo.refresh.vault", 22);
-        uint8_t h[CC_CUTE_HASH_LEN];
-        cc_cute_hash(rvk_in, rk_len + 22, h);
-        memcpy(refresh_vault_key, h, CC_AES256_KEY_LEN);
-        memset(h, 0, sizeof(h));
-        memset(rvk_in, 0, sizeof(rvk_in));
+    if (flags & FLAG_REMOTE_FUSE) {
+        fprintf(stderr, "  error: fuse refresh not supported for remote-fuse files "
+                        "(would need the fuse server URL to re-register)\n");
+        free(data);
+        return 1;
     }
-
-    /* Build new vault */
-    size_t new_vault_len = vault_compute_size(max_fuses);
-    uint8_t *new_vault = malloc(new_vault_len);
-    size_t actual_vault_len;
-    if (vault_encrypt(outer_chain.chain, inner_chain.chain, max_fuses,
-                      refresh_vault_key, new_vault, &actual_vault_len) != 0) {
-        fprintf(stderr, "  error: vault encryption failed\n");
-        free(new_vault);
-        cc_fuse_free(&outer_chain);
-        cc_fuse_free(&inner_chain);
+    /* The payload is sealed under the master password; refilling fuses means
+     * generating fresh chains and re-encrypting, which needs to decrypt first.
+     * A fully-exhausted container can no longer be decrypted, so it also can
+     * no longer be re-keyed. */
+    if (fuses_rem == 0) {
+        fprintf(stderr, "  error: no fuses remaining — payload can no longer be "
+                        "decrypted, so it cannot be re-keyed\n");
         free(data);
         return 1;
     }
 
-    /* Replace vault section in file data */
-    size_t vault_off = HDR_SIZE + bind_size;
-    if (actual_vault_len != vault_size) {
-        size_t rest_off = vault_off + vault_size;
-        size_t rest_len = file_len - rest_off;
-        size_t new_file_len = vault_off + actual_vault_len + rest_len;
-        uint8_t *new_data = malloc(new_file_len);
-        memcpy(new_data, data, vault_off);
-        memcpy(new_data + vault_off, new_vault, actual_vault_len);
-        memcpy(new_data + vault_off + actual_vault_len, data + rest_off, rest_len);
-        le32_put(new_data + HDR_VAULT_SIZE, (uint32_t)actual_vault_len);
+    /* Header fields needed to reconstruct the lock profile for the re-key. */
+    uint32_t kdf_rounds  = le32_get(data + HDR_KDF_ROUNDS);
+    uint32_t epoch_len   = le32_get(data + HDR_EPOCH_LEN);
+    uint32_t valid_from  = le32_get(data + HDR_VALID_FROM);
+    uint32_t valid_until = le32_get(data + HDR_VALID_UNTIL);
+
+    uint16_t relock_fuses = opts->fuses ? opts->fuses : max_fuses;
+
+    /* ---- Acquire the master password (the re-key key). ---- */
+    char master_pw[256];
+    memset(master_pw, 0, sizeof(master_pw));
+    if (opts->password && opts->password[0]) {
+        strncpy(master_pw, opts->password, sizeof(master_pw) - 1);
+    } else if (opts->headless) {
+        fprintf(stderr, "  error: master password required to re-key "
+                        "(pass --password / -p)\n");
         free(data);
-        data = new_data;
-        file_len = new_file_len;
+        return 1;
     } else {
-        memcpy(data + vault_off, new_vault, actual_vault_len);
+        read_password("  master password: ", master_pw, sizeof(master_pw));
     }
-    free(new_vault);
-
-    cc_fuse_free(&outer_chain);
-    cc_fuse_free(&inner_chain);
-
-    int rc = write_file_atomic(path, data, file_len);
-    free(data);
-
-    if (rc != 0) {
-        fprintf(stderr, "  error: failed to write '%s'\n", path);
+    if (master_pw[0] == '\0') {
+        fprintf(stderr, "  error: master password cannot be empty\n");
+        secure_zero(master_pw, sizeof(master_pw));
+        free(data);
         return 1;
     }
 
-    secure_zero(refresh_vault_key, sizeof(refresh_vault_key));
+    /* ---- 1. Decrypt the current payload on a throwaway copy. ---- */
+    /* do_decrypt mutates its input (burns a fuse); operate on a copy so the
+     * original is untouched until the re-key succeeds. */
+    char tmp_cute[4096], tmp_plain[4096], tmp_out[4096];
+    tmp_cute[0] = tmp_plain[0] = tmp_out[0] = '\0';
+    int rc = 1;
 
-    if (!quiet) fprintf(stderr, "  fuses refreshed successfully\n\n");
-    return 0;
+    if (depo_make_tmpfile(data, file_len, tmp_cute, sizeof(tmp_cute)) != 0 ||
+        depo_make_tmpfile(NULL, 0, tmp_plain, sizeof(tmp_plain)) != 0 ||
+        depo_make_tmpfile(NULL, 0, tmp_out, sizeof(tmp_out)) != 0) {
+        fprintf(stderr, "  error: could not create temporary files\n");
+        goto cleanup;
+    }
+
+    {
+        cli_opts dopts;
+        memset(&dopts, 0, sizeof(dopts));
+        dopts.headless = 1;
+        dopts.quiet    = 1;
+        dopts.password = master_pw;
+        dopts.input    = tmp_cute;
+        dopts.output   = tmp_plain;
+        dopts.force    = 1;
+        if (do_decrypt(tmp_cute, &dopts) != 0) {
+            fprintf(stderr, "  error: could not decrypt payload — wrong master "
+                            "password, or container is time-locked/keychain-bound\n");
+            goto cleanup;
+        }
+    }
+
+    /* ---- 2. Re-encrypt the plaintext as a fresh fused container. ---- */
+    /* Fresh salt, fresh outer/inner fuse chains, fresh vault — a genuine
+     * re-key — with fuses refilled to relock_fuses. The FBOX trailer (and its
+     * refresh-key binding) plus the original lock modes are reconstructed. */
+    {
+        cli_opts eopts;
+        memset(&eopts, 0, sizeof(eopts));
+        eopts.headless    = 1;
+        eopts.quiet       = 1;
+        eopts.password    = master_pw;
+        eopts.output      = tmp_out;
+        eopts.force       = 1;
+        eopts.fuses       = relock_fuses;
+        eopts.fuse_box    = renounced ? 1 : 0;
+        eopts.refresh_key = opts->do_refresh;
+        eopts.kdf_rounds  = kdf_rounds;
+        eopts.keychain    = (flags & FLAG_KEYCHAIN) ? 1 : 0;
+        eopts.purge       = (flags & FLAG_PURGE) ? 1 : 0;
+        eopts.epoch_len   = epoch_len;
+        if (flags & FLAG_TIMED)   eopts.valid_epochs = valid_until;
+        if (flags & FLAG_DELAYED) eopts.delay_secs   = valid_from * (epoch_len ? epoch_len : 1);
+        if (do_encrypt(tmp_plain, &eopts) != 0) {
+            fprintf(stderr, "  error: re-encryption failed — original left intact\n");
+            goto cleanup;
+        }
+    }
+
+    /* ---- 3. Atomically swap the re-keyed container into place. ---- */
+    {
+        size_t out_len = 0;
+        uint8_t *out_data = read_file(tmp_out, &out_len);
+        if (!out_data || out_len < HDR_SIZE) {
+            fprintf(stderr, "  error: re-keyed container is invalid — original left intact\n");
+            if (out_data) free(out_data);
+            goto cleanup;
+        }
+        rc = write_file_atomic(path, out_data, out_len);
+        free(out_data);
+        if (rc != 0) {
+            fprintf(stderr, "  error: failed to write '%s'\n", path);
+            goto cleanup;
+        }
+    }
+
+    if (!quiet) {
+        fprintf(stderr, "  payload re-keyed under a fresh fuse chain\n");
+        fprintf(stderr, "  fuses: %u/%u → %u/%u\n",
+                fuses_rem, max_fuses, relock_fuses, relock_fuses);
+        fprintf(stderr, "  fuses refreshed successfully\n\n");
+    }
+
+cleanup:
+    secure_zero(master_pw, sizeof(master_pw));
+    if (tmp_cute[0])  unlink(tmp_cute);
+    if (tmp_plain[0]) unlink(tmp_plain);   /* transient plaintext */
+    if (tmp_out[0])   unlink(tmp_out);
+    free(data);
+    return rc;
 }
 
 /* Display public messages from PMSG section */
@@ -6227,6 +6290,7 @@ static int plist_get_string(const char *plist_data, const char *key,
     return 0;
 }
 
+#ifdef __APPLE__
 static int do_wrap(const char *app_path, cli_opts *opts) {
     int quiet = opts->quiet;
 
@@ -6479,6 +6543,16 @@ static int do_wrap(const char *app_path, cli_opts *opts) {
 
     return 0;
 }
+#else  /* !__APPLE__ */
+/* DRM .app-bundle wrapping is macOS-only by construction (uses
+ * _NSGetExecutablePath, Info.plist layout, .app/Contents/MacOS path).
+ * Provide a stub so depo_cli_main still links on Linux + Windows. */
+static int do_wrap(const char *app_path, cli_opts *opts) {
+    (void)app_path; (void)opts;
+    fprintf(stderr, "  cutedepo: --wrap is macOS-only (no .app bundles on this platform)\n");
+    return 1;
+}
+#endif /* __APPLE__ */
 
 /* ---- Option parsing ---- */
 
@@ -6947,21 +7021,114 @@ int depo_decrypt_file(const char *in_path, const char *out_path,
     return do_decrypt(in_path, &c);
 }
 
+/* Create an owner-only (0600) temp file seeded with `data`. On success the
+ * NUL-terminated path is written into `path_out` (cap bytes) and 0 returned.
+ * If `data` is NULL an empty file is created (used as an output sink). */
+static int depo_make_tmpfile(const uint8_t *data, size_t len,
+                             char *path_out, size_t cap) {
+    const char *tmpdir = getenv("TMPDIR");
+    if (!tmpdir || !*tmpdir) tmpdir = "/tmp";
+    size_t tl = strlen(tmpdir);
+    /* strip a single trailing slash so we don't emit "//" */
+    if (tl > 1 && tmpdir[tl - 1] == '/') tl--;
+    snprintf(path_out, cap, "%.*s/cutedepo.XXXXXX", (int)tl, tmpdir);
+
+    int fd = mkstemp(path_out);
+    if (fd < 0) return -1;
+    fchmod(fd, 0600);
+
+    int rc = 0;
+    if (data && len) {
+        size_t off = 0;
+        while (off < len) {
+            ssize_t wr = write(fd, data + off, len - off);
+            if (wr <= 0) { rc = -1; break; }
+            off += (size_t)wr;
+        }
+        if (rc == 0 && fsync(fd) != 0) rc = -1;
+    }
+    close(fd);
+    if (rc != 0) unlink(path_out);
+    return rc;
+}
+
+/* Buffer-mode encrypt/decrypt.
+ *
+ * The core lock/unlock logic (do_encrypt / do_decrypt) is path-driven: it
+ * reads the input from a file and writes the assembled container out
+ * atomically. Rather than fork that ~1500-line, security-critical path into
+ * a second buffer variant (and risk drift between the two), the buffer API
+ * marshals through owner-only (0600) temp files and calls the exact same
+ * code. Crypto, KDF, format and trailer handling are therefore bit-identical
+ * to the file API — no primitive is re-implemented and the format is not
+ * weakened. Temp files are unlinked immediately after use; note the plaintext
+ * side does transit the filesystem briefly (same exposure the file API always
+ * has), so for hard in-memory-only guarantees callers should still use a
+ * tmpfs-backed TMPDIR. */
 int depo_encrypt_buf(const uint8_t *in, size_t in_len,
                      uint8_t **out, size_t *out_len,
                      const depo_opts *opts) {
-    /* Buffer-mode encrypt isn't supported by the existing do_encrypt
-     * internals; they're file-path-driven. Surface that explicitly so
-     * callers don't get silent failure. */
-    (void)in; (void)in_len; (void)out; (void)out_len; (void)opts;
-    return -1;
+    if (!in || !out || !out_len) return -1;
+    *out = NULL; *out_len = 0;
+
+    char in_path[4096], out_path[4096];
+    if (depo_make_tmpfile(in, in_len, in_path, sizeof(in_path)) != 0)
+        return -1;
+    if (depo_make_tmpfile(NULL, 0, out_path, sizeof(out_path)) != 0) {
+        unlink(in_path);
+        return -1;
+    }
+
+    depo_opts d = depo_opts_default();
+    if (opts) d = *opts;
+    cli_opts c; depo_opts_to_cli(&d, &c, in_path, out_path);
+    c.output = out_path;
+    c.force  = 1;   /* out_path already exists (the empty sink) */
+
+    int rc = do_encrypt(in_path, &c);
+    unlink(in_path);   /* remove plaintext temp promptly */
+
+    if (rc == 0) {
+        size_t rl = 0;
+        uint8_t *rbuf = read_file(out_path, &rl);
+        if (rbuf) { *out = rbuf; *out_len = rl; }
+        else rc = -1;
+    }
+    unlink(out_path);
+    return rc == 0 ? 0 : -1;
 }
 
 int depo_decrypt_buf(const uint8_t *in, size_t in_len,
                      uint8_t **out, size_t *out_len,
                      const depo_opts *opts) {
-    (void)in; (void)in_len; (void)out; (void)out_len; (void)opts;
-    return -1;
+    if (!in || !out || !out_len) return -1;
+    *out = NULL; *out_len = 0;
+
+    char in_path[4096], out_path[4096];
+    if (depo_make_tmpfile(in, in_len, in_path, sizeof(in_path)) != 0)
+        return -1;
+    if (depo_make_tmpfile(NULL, 0, out_path, sizeof(out_path)) != 0) {
+        unlink(in_path);
+        return -1;
+    }
+
+    depo_opts d = depo_opts_default();
+    if (opts) d = *opts;
+    cli_opts c; depo_opts_to_cli(&d, &c, in_path, out_path);
+    c.output = out_path;
+    c.force  = 1;
+
+    int rc = do_decrypt(in_path, &c);
+    unlink(in_path);
+
+    if (rc == 0) {
+        size_t rl = 0;
+        uint8_t *rbuf = read_file(out_path, &rl);
+        if (rbuf) { *out = rbuf; *out_len = rl; }
+        else rc = -1;
+    }
+    unlink(out_path);   /* out_path held recovered plaintext */
+    return rc == 0 ? 0 : -1;
 }
 
 int depo_archive_encrypt(const char **paths, int count, const char *out_path,
@@ -6992,18 +7159,68 @@ int depo_archive_decrypt(const char *in_path, const char *out_dir,
 int depo_archive_list(const char *p, char *b, size_t c) {
     (void)p;(void)b;(void)c; return -1;
 }
-int depo_verify(const uint8_t *d, size_t l) { (void)d;(void)l; return -1; }
-int depo_compress_file(const char *i, const char *o) { (void)i;(void)o; return -1; }
-int depo_decompress_file(const char *i, const char *o) { (void)i;(void)o; return -1; }
-int depo_split(const char *p, size_t s) { (void)p;(void)s; return -1; }
-int depo_join(const char *p, const char *o) { (void)p;(void)o; return -1; }
-int depo_fuse_refresh(const char *path, const char *refresh_key, uint16_t new_fuses) {
-    if (!path || !refresh_key) return -1;
+/* Structural integrity check — validates the container framing without the
+ * password (the AEAD tag check that proves payload integrity still requires
+ * the key and happens in depo_decrypt_*). Returns 0 if the header, version,
+ * binding, and declared section sizes are self-consistent and fit within the
+ * buffer; negative otherwise. */
+int depo_verify(const uint8_t *d, size_t l) {
+    if (!d || l < HDR_SIZE) return -1;
+    if (memcmp(d, CUTE_MAGIC, 4) != 0) return -1;
+    if (d[HDR_VERSION] != CUTE_VERSION) return -1;
+
+    uint8_t  flags        = d[HDR_FLAGS];
+    uint32_t vault_size   = le32_get(d + HDR_VAULT_SIZE);
+    uint32_t payload_size = le32_get(d + HDR_PAYLOAD_SIZE);
+    uint16_t ledger_count = le16_get(d + HDR_LEDGER_COUNT);
+
+    size_t bind_size      = binding_section_size(flags);
+    size_t vault_offset   = HDR_SIZE + bind_size;
+    size_t payload_offset = vault_offset + (size_t)vault_size;
+    size_t ledger_offset  = payload_offset + (size_t)payload_size;
+    size_t expected_len   = ledger_offset + (size_t)ledger_count * LEDGER_ENTRY_SIZE;
+
+    /* Sections must not overflow or run past the buffer. Trailers may follow
+     * the ledger, so the buffer is allowed to be larger than expected_len. */
+    if (payload_offset < vault_offset) return -1;   /* wrap */
+    if (ledger_offset < payload_offset) return -1;  /* wrap */
+    if (l < expected_len) return -1;
+    return 0;
+}
+int depo_compress_file(const char *i, const char *o) {
+    if (!i) return -1;
+    cli_opts c; memset(&c, 0, sizeof(c));
+    c.headless = 1; c.quiet = 1; c.force = 1;
+    c.input = i; c.output = o;
+    return do_compress(i, &c) == 0 ? 0 : -1;
+}
+int depo_decompress_file(const char *i, const char *o) {
+    if (!i) return -1;
+    cli_opts c; memset(&c, 0, sizeof(c));
+    c.headless = 1; c.quiet = 1; c.force = 1;
+    c.input = i; c.output = o;
+    return do_decompress(i, &c) == 0 ? 0 : -1;
+}
+int depo_split(const char *p, size_t s) {
+    if (!p || s == 0) return -1;
+    return do_split(p, (uint32_t)s) == 0 ? 0 : -1;
+}
+int depo_join(const char *p, const char *o) {
+    /* do_join derives the output name from the part file's embedded archive
+     * id; an explicit `o` is not part of that internal contract. */
+    (void)o;
+    if (!p) return -1;
+    return do_join(p) == 0 ? 0 : -1;
+}
+int depo_fuse_refresh(const char *path, const char *master_password,
+                      const char *refresh_key, uint16_t new_fuses) {
+    if (!path || !refresh_key || !master_password) return -1;
     cli_opts c;
     memset(&c, 0, sizeof(c));
     c.headless    = 1;
     c.quiet       = 1;
     c.input       = path;
+    c.password    = master_password;
     c.do_refresh  = refresh_key;
     c.fuses       = new_fuses;
     return do_fuse_refresh(path, &c);

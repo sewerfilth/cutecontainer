@@ -1,0 +1,1011 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>cutecontainer — System Manual</title>
+<style>
+:root{
+  --paper:#f4f6f6; --surface:#fff; --surface-2:#eaeeef;
+  --ink:#14181a; --ink-2:#48555a; --ink-3:#6d7b7f;
+  --rule:#d3dadb; --rule-2:#e3e8e9;
+  --accent:#0d5c63; --accent-soft:#e0eded;
+  --ok:#2f6f4e; --ok-bg:#e4efe8;
+  --partial:#8a5a12; --partial-bg:#f3ebdc;
+  --stub:#9a3b34; --stub-bg:#f4e3e1;
+  --code-bg:#eef1f1;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0e1214; --surface:#161b1e; --surface-2:#1d2427;
+    --ink:#dde3e3; --ink-2:#9aa8ab; --ink-3:#78868a;
+    --rule:#2b3438; --rule-2:#212a2d;
+    --accent:#5cbfb4; --accent-soft:#122a2b;
+    --ok:#63b98c; --ok-bg:#14261d;
+    --partial:#d09a4a; --partial-bg:#2a2113;
+    --stub:#d97b70; --stub-bg:#2b1917;
+    --code-bg:#1a2124;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0e1214; --surface:#161b1e; --surface-2:#1d2427;
+  --ink:#dde3e3; --ink-2:#9aa8ab; --ink-3:#78868a;
+  --rule:#2b3438; --rule-2:#212a2d;
+  --accent:#5cbfb4; --accent-soft:#122a2b;
+  --ok:#63b98c; --ok-bg:#14261d;
+  --partial:#d09a4a; --partial-bg:#2a2113;
+  --stub:#d97b70; --stub-bg:#2b1917;
+  --code-bg:#1a2124;
+}
+:root[data-theme="light"]{
+  --paper:#f4f6f6; --surface:#fff; --surface-2:#eaeeef;
+  --ink:#14181a; --ink-2:#48555a; --ink-3:#6d7b7f;
+  --rule:#d3dadb; --rule-2:#e3e8e9;
+  --accent:#0d5c63; --accent-soft:#e0eded;
+  --ok:#2f6f4e; --ok-bg:#e4efe8;
+  --partial:#8a5a12; --partial-bg:#f3ebdc;
+  --stub:#9a3b34; --stub-bg:#f4e3e1;
+  --code-bg:#eef1f1;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:16px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:0;max-width:1240px;margin:0 auto}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}nav.rail{position:static!important;height:auto!important;border-right:0!important;border-bottom:1px solid var(--rule)}}
+nav.rail{
+  position:sticky;top:0;height:100vh;overflow-y:auto;
+  padding:2.2rem 1.2rem 3rem;border-right:1px solid var(--rule);
+  font-size:.82rem;
+}
+nav.rail .brand{font-family:Palatino,"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:1.35rem;color:var(--ink);line-height:1.2;margin-bottom:.2rem}
+nav.rail .brandsub{color:var(--ink-3);font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;margin-bottom:1.6rem}
+nav.rail a{display:block;color:var(--ink-2);text-decoration:none;padding:.28rem 0;border-left:2px solid transparent;padding-left:.7rem;margin-left:-.7rem}
+nav.rail a:hover{color:var(--accent);border-left-color:var(--accent)}
+nav.rail a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav.rail .grp{color:var(--ink-3);text-transform:uppercase;letter-spacing:.1em;font-size:.68rem;margin:1.4rem 0 .4rem;font-weight:600}
+main{padding:2.6rem 2.4rem 6rem;min-width:0}
+@media (max-width:900px){main{padding:1.6rem 1.1rem 4rem}}
+h1{font-family:Palatino,"Iowan Old Style",Georgia,serif;font-weight:500;font-size:2.5rem;line-height:1.12;margin:0 0 .5rem;text-wrap:balance;letter-spacing:-.01em}
+h2{font-family:Palatino,"Iowan Old Style",Georgia,serif;font-weight:500;font-size:1.72rem;line-height:1.2;margin:3.6rem 0 .3rem;text-wrap:balance;padding-top:1.4rem;border-top:1px solid var(--rule)}
+h3{font-family:Palatino,"Iowan Old Style",Georgia,serif;font-weight:500;font-size:1.24rem;margin:2.2rem 0 .4rem;text-wrap:balance}
+h4{font-size:.79rem;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-3);margin:1.6rem 0 .5rem;font-weight:600}
+p,li{max-width:68ch}
+p{margin:.75rem 0}
+main>section{max-width:100%}
+code,kbd{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;font-size:.855em;font-variant-numeric:tabular-nums}
+p code,li code,td code,th code{background:var(--code-bg);padding:.1em .34em;border-radius:3px}
+.lede{font-size:1.09rem;color:var(--ink-2);max-width:66ch}
+.eyebrow{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:.7rem}
+.tbl{overflow-x:auto;margin:1.1rem 0;border:1px solid var(--rule);border-radius:5px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.855rem}
+th{text-align:left;font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);padding:.6rem .8rem;border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--surface-2)}
+td{padding:.52rem .8rem;border-bottom:1px solid var(--rule-2);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.chip{display:inline-block;font-size:.66rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:.13rem .45rem;border-radius:3px;white-space:nowrap;font-family:ui-monospace,monospace}
+.c-ok{background:var(--ok-bg);color:var(--ok)}
+.c-partial{background:var(--partial-bg);color:var(--partial)}
+.c-stub{background:var(--stub-bg);color:var(--stub)}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:1rem 1.2rem;margin:1.1rem 0}
+.card.sev{border-left:3px solid var(--accent)}
+.card.sev-warn{border-left:3px solid var(--partial)}
+.card.sev-stub{border-left:3px solid var(--stub)}
+.card.sev-ok{border-left:3px solid var(--ok)}
+.card h4{margin-top:0}
+pre{background:var(--code-bg);border:1px solid var(--rule);border-radius:5px;padding:.9rem 1rem;overflow-x:auto;margin:1rem 0;line-height:1.5}
+pre code{font-size:.8rem}
+.layers{display:flex;flex-direction:column;gap:0;margin:1.4rem 0;border:1px solid var(--rule);border-radius:5px;overflow:hidden}
+.layer{display:grid;grid-template-columns:2.2rem 1fr;gap:1rem;padding:.9rem 1.1rem;background:var(--surface);border-bottom:1px solid var(--rule-2);align-items:baseline}
+.layer:last-child{border-bottom:0}
+.layer .n{font-family:ui-monospace,monospace;font-size:.8rem;color:var(--accent);font-weight:600}
+.layer .nm{font-weight:600}
+.layer .ds{color:var(--ink-2);font-size:.88rem;margin-top:.15rem}
+.legend{display:flex;gap:1.2rem;flex-wrap:wrap;margin:1rem 0;font-size:.82rem;color:var(--ink-2)}
+.legend span{display:flex;gap:.4rem;align-items:center}
+hr.soft{border:0;border-top:1px solid var(--rule-2);margin:2rem 0}
+a{color:var(--accent)}
+.foot{margin-top:4rem;padding-top:1.4rem;border-top:1px solid var(--rule);color:var(--ink-3);font-size:.82rem}
+</style></head><body>
+<div class="wrap">
+<nav class="rail">
+  <div class="brand">cutecontainer</div>
+  <div class="brandsub">System Manual</div>
+
+  <div class="grp">Orientation</div>
+  <a href="#overview">Overview</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#maturity">Maturity &amp; status</a>
+
+  <div class="grp">The .cute format</div>
+  <a href="#envelope">Envelope header (v5)</a>
+  <a href="#detect">Detection &amp; legacy</a>
+  <a href="#press">PRESS — compression</a>
+  <a href="#crypt">CRYPT — pipe encryption</a>
+  <a href="#depo">DEPO — locked containers</a>
+  <a href="#film">FILM — spectral codec</a>
+
+  <div class="grp">Indexing &amp; content</div>
+  <a href="#wal">WAL rail</a>
+  <a href="#volume">Volumes</a>
+  <a href="#wrap">Wrappers (UCD)</a>
+  <a href="#archive">Archive interop</a>
+
+  <div class="grp">Integration</div>
+  <a href="#sdk">Module SDK</a>
+  <a href="#cli">CLI reference</a>
+  <a href="#api">Public API surface</a>
+  <a href="#build">Build &amp; dependency graph</a>
+
+  <div class="grp">Reference</div>
+  <a href="#glossary">Glossary</a>
+  <a href="#limitations">Limitations</a>
+</nav>
+
+<main>
+<section id="overview">
+  <div class="eyebrow">CuteHeart Exosystems — Cutecontainer Brief</div>
+  <h1>cutecontainer — the <code>.cute</code> container toolchain</h1>
+  <p class="lede">A single, self-describing envelope format that stacks compression and
+  encryption over a type-tagged, SHA3-verified payload — plus the codecs (press, crypt,
+  depo, film), the fast-read WAL rail, asset volumes, structured wrappers, multi-format
+  archive interop, and one unified CLI that ties them together.</p>
+
+  <p>A <code>.cute</code> file is a content-addressed container. Its four-byte magic is
+  <code>CUTE</code>, the current on-disk version is <code>0x05</code>, and the format layer
+  itself carries <em>no</em> compression — compression and encryption are optional
+  <em>layers</em> flagged in the header and applied to the payload. The core has no external
+  dependencies: SHA3-256, the rANS+LZ compressor, and the ML-KEM-768 / AES-256-GCM crypto
+  are all in-tree, with per-arch assembly hot paths (aarch64 + x86_64) and portable C
+  fallbacks.</p>
+
+  <p>The library builds to <code>libcutecontainer</code> (static) plus a
+  <code>cutecontainer-cli</code> executable, and is the shared substrate that the
+  <code>chxx</code> compositor links against. Everything documented here was read directly
+  from the headers under <code>include/cutecontainer/</code> and the implementation under
+  <code>src/</code>.</p>
+
+  <div class="card sev">
+    <h4>How to read this document</h4>
+    <p>Sections are ordered outside-in: first the <strong>envelope</strong> (the 64-byte v5
+    header every unified <code>.cute</code> file starts with), then each <strong>codec</strong>
+    that produces a payload for that envelope, then the <strong>indexing</strong> layers (WAL,
+    volumes, wrappers) that describe what's inside, then the <strong>module SDK</strong>, the
+    <strong>CLI</strong>, and the <strong>public API</strong>. Two independent binary layouts
+    coexist and are both documented: the unified v5 envelope
+    (<code>src/container/container.c</code>) and the older self-contained DEPO v4 lock format
+    (<code>src/depo/depo.c</code>). Byte offsets come straight from the encode/decode code.
+    Where a subsystem is a stub or is cryptographically incomplete it is marked
+    <span class="chip c-stub">stub</span> and called out plainly — do not ship the parts so
+    marked as security.</p>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>Architecture</h2>
+  <p>The container is a layered envelope. Read from the outside in: a fixed header names the
+  content type and which layers are present; a metadata section carries wrapper / manifest
+  bytes; the payload is the codec output; and an optional WAL trailer appended at EOF answers
+  metadata queries without ever touching the payload.</p>
+
+  <div class="layers">
+    <div class="layer"><div class="n">01</div><div><div class="nm">Envelope header — 64 bytes</div><div class="ds"><code>CUTE</code> magic, version, content type, 16-bit layer flags, payload/original sizes, meta size, and the SHA3-256 of the cleartext payload. Fixed size, all little-endian.</div></div></div>
+    <div class="layer"><div class="n">02</div><div><div class="nm">Meta section — <code>meta_size</code> bytes</div><div class="ds">Optional. Holds serialized wrappers (<code>wrap.h</code>) or a volume manifest. Sits between header and payload; not compressed or encrypted by the envelope.</div></div></div>
+    <div class="layer"><div class="n">03</div><div><div class="nm">Payload — <code>payload_size</code> bytes</div><div class="ds">The stored bytes after the layers are applied. Compression runs first (press), then encryption (crypt pipe) — so on disk the order is compress-then-encrypt, and on open it is decrypt-then-decompress.</div></div></div>
+    <div class="layer"><div class="n">04</div><div><div class="nm">WAL trailer — optional, appended at EOF</div><div class="ds">Cleartext, append-only index. Found by scanning backward from EOF for the <code>WALR</code> footer magic. Answers "what type / how big / when" in a handful of bytes with no decrypt and no decompress.</div></div></div>
+  </div>
+
+  <p>Not every <code>.cute</code> file uses this exact envelope. The DEPO lock format
+  (<a href="#depo">below</a>) is an <em>alternative</em>, older top-level layout — it also
+  starts with <code>CUTE</code> but declares version <code>0x04</code> and a 220-byte header,
+  and packs its own <code>[HEADER][VAULT][PAYLOAD][LEDGER][trailers]</code> layout. Detection
+  (<a href="#detect">§ Detection</a>) disambiguates by version byte.</p>
+</section>
+
+<section id="maturity">
+  <h2>Maturity &amp; status</h2>
+  <p>Every subsystem in this manual carries one of three marks, used consistently throughout.</p>
+  <div class="legend">
+    <span><span class="chip c-ok">ok</span> implemented and exercised by tests / the CLI</span>
+    <span><span class="chip c-partial">partial</span> works for the common path; documented gaps</span>
+    <span><span class="chip c-stub">stub</span> placeholder or intentionally not implemented</span>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Subsystem</th><th>Source</th><th>Status</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td>Envelope v5 read/write</td><td><code>src/container/container.c</code></td><td><span class="chip c-ok">ok</span></td><td>Header encode/decode, layer stacking, SHA3 hashing.</td></tr>
+      <tr><td>PRESS compression</td><td><code>src/press/</code></td><td><span class="chip c-ok">ok</span></td><td>rANS+LZ, v02 block format, per-arch ASM + C fallbacks.</td></tr>
+      <tr><td>DEPO lock format</td><td><code>src/depo/depo.c</code></td><td><span class="chip c-ok">ok</span></td><td>Full v4 lock/unlock (file + buffer APIs, <code>verify</code>, <code>split</code>/<code>join</code>, compress passthrough); fuse-<em>refresh</em> now re-keys the payload (decrypt → fresh chain → re-encrypt via the lock engine).</td></tr>
+      <tr><td>Kyber (ML-KEM-768)</td><td><code>src/crypt/kyber.c</code></td><td><span class="chip c-stub">stub</span></td><td>Source comments mark encaps/decaps as "simplified / placeholder" — not a conformant KEM.</td></tr>
+      <tr><td>FILM spectral codec</td><td><code>src/film/</code></td><td><span class="chip c-partial">partial</span></td><td>Encode/decode + CPU develop; Metal/OpenCL develop is build-host only.</td></tr>
+      <tr><td>WAL rail</td><td><code>src/core/wal.c</code></td><td><span class="chip c-ok">ok</span></td><td>Fixed 128-byte entries + 64-byte summary; tail-readable.</td></tr>
+      <tr><td>Volumes</td><td><code>src/core/volume.c</code></td><td><span class="chip c-partial">partial</span></td><td>Mount / manifest / on-demand load; exec + overlay surface is large.</td></tr>
+      <tr><td>Wrappers (UCD)</td><td><code>src/core/wrap.c</code></td><td><span class="chip c-partial">partial</span></td><td>Serialize/deserialize present; import/export bridges are <code>TODO</code> stubs.</td></tr>
+      <tr><td>Archive interop</td><td><code>src/core/archive.c</code></td><td><span class="chip c-partial">partial</span></td><td>Reads zip/tar/tar.*/7z/rar; writes only zip (STORED) and tar (ustar).</td></tr>
+      <tr><td>Fuse refresh</td><td><code>depo_fuse_refresh()</code></td><td><span class="chip c-ok">ok</span></td><td>Re-keys the payload under a fresh fuse chain (decrypt + re-encrypt via the lock engine) and refills fuses; needs the master password and ≥1 fuse remaining.</td></tr>
+      <tr><td>Archive convert / SFX</td><td><code>src/core/archive.c</code></td><td><span class="chip c-stub">stub</span></td><td><code>cc_archive_convert</code> and <code>cc_sfx_build</code> not implemented.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="envelope">
+  <h2>Envelope header (v5) — byte by byte</h2>
+  <p>Declared in <code>include/cutecontainer/container.h</code>
+  (<code>CC_MAGIC "CUTE"</code>, <code>CC_CONTAINER_VERSION 0x05</code>,
+  <code>CC_HEADER_SIZE 64</code>) and written by <code>cc_container_write()</code>. All
+  multi-byte integers are little-endian; the header is zero-filled first, so unused trailing
+  bytes are zero.</p>
+
+  <div class="tbl"><table>
+    <thead><tr><th class="num">Offset</th><th class="num">Size</th><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td class="num">4</td><td><code>magic</code></td><td>bytes</td><td>ASCII <code>"CUTE"</code>.</td></tr>
+      <tr><td class="num">4</td><td class="num">1</td><td><code>version</code></td><td>u8</td><td><code>0x05</code> for the unified container.</td></tr>
+      <tr><td class="num">5</td><td class="num">1</td><td><code>type</code></td><td>u8</td><td><code>cc_content_type</code> (raw / press / crypt / film / depo / app).</td></tr>
+      <tr><td class="num">6</td><td class="num">2</td><td><code>layer_flags</code></td><td>u16</td><td>Bit 0 = compressed, bit 1 = encrypted; combinable.</td></tr>
+      <tr><td class="num">8</td><td class="num">8</td><td><code>payload_size</code></td><td>u64</td><td>Byte count of the stored payload (after layers).</td></tr>
+      <tr><td class="num">16</td><td class="num">8</td><td><code>original_size</code></td><td>u64</td><td>Uncompressed / cleartext payload size. Needed to size the decompress buffer.</td></tr>
+      <tr><td class="num">24</td><td class="num">4</td><td><code>meta_size</code></td><td>u32</td><td>Bytes of the meta section between header and payload.</td></tr>
+      <tr><td class="num">28</td><td class="num">32</td><td><code>content_hash</code></td><td>bytes</td><td>SHA3-256 of the <em>cleartext</em> payload, computed before any layer is applied.</td></tr>
+      <tr><td class="num">60</td><td class="num">4</td><td><code>reserved</code></td><td>bytes</td><td>Zero. Bumping <code>version</code> — not this field — is how the layout evolves.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>On-disk layout:</strong></p>
+  <pre><code>[64-byte header][meta_size bytes][payload_size bytes][optional WAL trailer @ EOF]</code></pre>
+
+  <h3>Why the hash is over cleartext</h3>
+  <p><code>cc_container_write()</code> calls <code>cc_sha3_256()</code> on the raw payload
+  <em>first</em>, then applies compression and encryption. Hashing the cleartext (rather than
+  the stored bytes) means the content hash is a stable content address regardless of which
+  layers are chosen — the same data compressed, encrypted, both, or neither yields the same
+  <code>content_hash</code>. The WAL copies this same hash so an integrity check needs no
+  decrypt. Per project rule, callers should <code>cc_container_verify()</code> before trusting
+  a payload.</p>
+
+  <h3>Layer stacking order</h3>
+  <p>On write, if <code>CC_LAYER_COMPRESSED</code> is set the payload is run through
+  <code>cp_compress()</code>; if <code>CC_LAYER_ENCRYPTED</code> is then set, the (possibly
+  compressed) bytes are run through the crypt pipe. So the stored order is
+  <em>compress → encrypt</em>. On open, <code>cc_container_open()</code> reverses it:
+  <em>decrypt → decompress</em>. Compression before encryption is the correct order —
+  ciphertext is incompressible, so compressing after encrypting would buy nothing.</p>
+
+  <div class="card sev-warn">
+    <h4>Encrypted-open without a key is non-fatal</h4>
+    <p>If a v5 container is encrypted but no secret key was set via
+    <code>cc_container_set_decrypt_key()</code>, <code>cc_container_open()</code> does
+    <em>not</em> fail — it returns the container with the still-encrypted bytes as the payload.
+    Callers must check <code>cc_container_layers()</code> to know whether what they hold is
+    plaintext. Encryption in this envelope path uses the Kyber pipe, which is itself a stub
+    (see <a href="#crypt">§ CRYPT</a>).</p>
+  </div>
+</section>
+
+<section id="detect">
+  <h2>Detection &amp; legacy handling</h2>
+  <p><code>cc_container_detect()</code> classifies the first bytes of a buffer. It is
+  deliberately tolerant of older streams so one reader can open a range of historical
+  <code>.cute</code> files.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>First bytes</th><th>Version byte</th><th>Resolves to</th></tr></thead>
+    <tbody>
+      <tr><td><code>CUTE</code></td><td><code>&ge; 0x05</code></td><td>Unified envelope; type is read from byte 5.</td></tr>
+      <tr><td><code>CUTE</code></td><td><code>0x01</code></td><td><code>CC_TYPE_CRYPT</code> (legacy crypt pipe file).</td></tr>
+      <tr><td><code>CUTE</code></td><td><code>0x02</code>–<code>0x04</code></td><td><code>CC_TYPE_DEPO</code> (legacy / v4 lock format).</td></tr>
+      <tr><td><code>CFSP</code></td><td>—</td><td><code>CC_TYPE_FILM</code> (spectral codec magic).</td></tr>
+      <tr><td><code>PRSS</code></td><td>—</td><td><code>CC_TYPE_PRESS</code> (bare press stream).</td></tr>
+      <tr><td>anything else</td><td>—</td><td><code>CC_TYPE_UNKNOWN</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>When <code>cc_container_open()</code> sees <code>CUTE</code> with version
+  <code>&ge; 0x05</code> it takes the unified path; otherwise it stores the whole buffer as an
+  opaque raw payload (so legacy or bare-codec streams still round-trip through the container
+  API, just without layer processing).</p>
+</section>
+
+<section id="press">
+  <h2>PRESS — the compression codec</h2>
+  <p>Header: <code>include/cutecontainer/press.h</code>. Implementation:
+  <code>src/press/</code> (compress, decompress, freq, match/rans/memcopy fallbacks, xxhash32),
+  with ASM under <code>asm/{aarch64,x86_64}/press/</code>. It is a two-stage compressor —
+  an LZ match finder feeds a 4-way interleaved rANS entropy coder — organised into
+  independent blocks so decode can stream and the encoder can cleanly fall back to raw when
+  entropy coding would not help.</p>
+
+  <h3>Stream header (16 bytes, <code>CP_HDR_SIZE</code>)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th class="num">Offset</th><th class="num">Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td class="num">4</td><td><code>magic</code></td><td>ASCII <code>"PRSS"</code>.</td></tr>
+      <tr><td class="num">4</td><td class="num">1</td><td><code>version</code></td><td><code>0x02</code> current; <code>0x01</code> legacy still read.</td></tr>
+      <tr><td class="num">5</td><td class="num">3</td><td><code>flags/reserved</code></td><td>Written as zero.</td></tr>
+      <tr><td class="num">8</td><td class="num">8</td><td><code>original_size</code></td><td>u64 LE — recovered by <code>cp_original_size()</code>.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Block layout</h3>
+  <p>Data is split into <code>CP_BLOCK_SIZE</code> = 256&nbsp;KB blocks. Each block carries an
+  8-byte block header (<code>CP_BLOCK_HDR_SIZE</code>): a 4-byte compressed-size field and a
+  4-byte checksum (xxHash32 of the block). A trailing zero-size block acts as the end marker.
+  In v02 the block payload begins with a 1-byte type tag:</p>
+  <ul>
+    <li><code>CP_BLOCK_TYPE_RAW</code> (<code>0x00</code>) — the raw LZ stream, stored when
+    rANS would overflow or not pay off.</li>
+    <li><code>CP_BLOCK_TYPE_RANS</code> (<code>0x01</code>) — a 512-byte frequency table
+    (<code>CP_FREQ_TABLE_SIZE</code>, 256 symbols × <code>freq</code>+<code>cumfreq</code>),
+    a 4-byte stream symbol count, then the rANS-coded data.</li>
+  </ul>
+  <p>The 1-byte tag is the v02 improvement over v01. In v01 the decoder had to <em>guess</em>
+  whether a block was raw LZ or rANS by testing whether the frequency sum equalled
+  <code>CP_RANS_SCALE</code>; the explicit tag removes that heuristic and lets the encoder
+  fall back to raw deterministically.</p>
+
+  <h3>LZ and rANS parameters</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Constant</th><th class="num">Value</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>CP_WINDOW_SIZE</code></td><td class="num">64 KB</td><td>LZ back-reference window.</td></tr>
+      <tr><td><code>CP_MIN_MATCH</code></td><td class="num">4</td><td>Shortest match worth encoding (a match+header is ≤ 4 bytes).</td></tr>
+      <tr><td><code>CP_MAX_MATCH</code></td><td class="num">258</td><td>Longest single match.</td></tr>
+      <tr><td><code>CP_HASH_BITS</code> / <code>CP_HASH_SIZE</code></td><td class="num">15 / 32768</td><td>Hash-chain match-finder table size.</td></tr>
+      <tr><td><code>CP_RANS_L</code></td><td class="num">2²³</td><td>rANS renormalization lower bound.</td></tr>
+      <tr><td><code>CP_RANS_SCALE_BITS</code> / <code>CP_RANS_SCALE</code></td><td class="num">12 / 4096</td><td>Frequency-table normalization total.</td></tr>
+      <tr><td><code>CP_RANS_STREAMS</code></td><td class="num">4</td><td>Interleaved rANS states — 4-way for instruction-level parallelism.</td></tr>
+      <tr><td><code>CP_LEVEL_FAST / DEFAULT / MAX</code></td><td class="num">1 / 5 / 9</td><td>Effort levels; the container clamps to this range.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The match finder, rANS encode/decode, memcopy, and xxHash32 all have ASM entry points
+  (<code>cp_find_match</code>, <code>cp_rans_encode</code>, <code>cp_rans_decode</code>,
+  <code>cp_memcopy</code>, <code>cp_xxhash32</code>) with C fallbacks
+  (<code>*_fallback.c</code>) so the codec runs anywhere.</p>
+</section>
+
+<section id="crypt">
+  <h2>CRYPT — the encryption pipe</h2>
+  <p>Header: <code>include/cutecontainer/crypt.h</code> (umbrella over aes256, sha3, kyber,
+  pipe, curve, cutehash, cascade, fuse, token). The envelope's encryption layer and the
+  standalone <code>CC_TYPE_CRYPT</code> files use <code>src/crypt/pipe.c</code>.</p>
+
+  <h3>Pipeline</h3>
+  <p>Encrypt is <em>Kyber encapsulate → SHAKE-256 KDF → AES-256-GCM</em>; decrypt reverses it.
+  The KDF (<code>derive_key_nonce</code>) absorbs a domain-separation label
+  <code>"cutecrypt-pipe-v1"</code> then the 32-byte Kyber shared secret, and squeezes a
+  32-byte AES key followed by a 12-byte nonce. The shared secret is zeroized immediately
+  after derivation.</p>
+
+  <h3>Pipe file format</h3>
+  <p>From the header comment in <code>pipe.c</code> — a bare crypt file (version <code>0x01</code>):</p>
+  <div class="tbl"><table>
+    <thead><tr><th class="num">Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="num">4</td><td><code>magic</code></td><td><code>"CUTE"</code>.</td></tr>
+      <tr><td class="num">1</td><td><code>version</code></td><td><code>0x01</code>.</td></tr>
+      <tr><td class="num">1</td><td><code>flags</code></td><td>Reserved.</td></tr>
+      <tr><td class="num">32</td><td><code>content_hash</code></td><td>SHA3-256 of plaintext.</td></tr>
+      <tr><td class="num">1088</td><td><code>kyber_ct</code></td><td>Kyber ciphertext (<code>CC_KYBER_CT_LEN</code>).</td></tr>
+      <tr><td class="num">12</td><td><code>nonce</code></td><td>AES-GCM nonce.</td></tr>
+      <tr><td class="num">N</td><td><code>ciphertext</code></td><td>AES-256-GCM output, 16-byte tag included.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Key sizes (from <code>crypt/kyber.h</code>, <code>crypt/aes256.h</code>)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Constant</th><th class="num">Bytes</th></tr></thead>
+    <tbody>
+      <tr><td><code>CC_KYBER_PK_LEN</code> (public key)</td><td class="num">1184</td></tr>
+      <tr><td><code>CC_KYBER_SK_LEN</code> (secret key)</td><td class="num">2400</td></tr>
+      <tr><td><code>CC_KYBER_CT_LEN</code> (ciphertext)</td><td class="num">1088</td></tr>
+      <tr><td><code>CC_KYBER_SS_LEN</code> (shared secret)</td><td class="num">32</td></tr>
+      <tr><td><code>CC_AES256_KEY_LEN / NONCE / TAG</code></td><td class="num">32 / 12 / 16</td></tr>
+    </tbody>
+  </table></div>
+  <p>These are the ML-KEM-768 parameter set (<code>CC_KYBER_K = 3</code>,
+  <code>CC_KYBER_N = 256</code>, <code>CC_KYBER_Q = 3329</code>).</p>
+
+  <div class="card sev-stub">
+    <h4>The Kyber KEM is a placeholder — not real post-quantum security</h4>
+    <p><code>src/crypt/kyber.c</code> carries explicit comments: matrix/noise expansion is
+    "simplified here", secret/error sampling is "simplified: use random CBD", and both the
+    encapsulation and decapsulation cores are labelled "placeholder". The <em>sizes</em> and
+    the pipeline shape are correct, but the KEM is not a conformant ML-KEM-768 implementation.
+    Treat the envelope's encrypted layer and <code>CC_TYPE_CRYPT</code> files as structurally
+    complete but cryptographically <strong>not production-grade</strong>. For real secrecy the
+    password-based DEPO path (AES-256-GCM under a KDF) is the intended route today.</p>
+  </div>
+</section>
+
+<section id="depo">
+  <h2>DEPO — locked containers (v4)</h2>
+  <p>Header: <code>include/cutecontainer/depo.h</code>. Implementation:
+  <code>src/depo/depo.c</code> (~7000 lines; a Windows stub <code>depo_stub.c</code> stands in
+  for the non-portable pieces). DEPO is the password-based encryption layer with temporal
+  locks, fuse-limited access, keychain binding, roles, an audit ledger, and an extensible
+  trailer system. It is <em>self-contained</em>: header, vault, payload, and ledger live in one
+  file with no sidecars.</p>
+
+  <h3>v4 header (220 bytes, <code>DEPO_HDR_SIZE</code>)</h3>
+  <p>Magic <code>"CUTE"</code>, version <code>0x04</code>. Little-endian throughout. Fields
+  marked <em>mutable</em> are rewritten in place as the container is used (fuses spent,
+  heartbeats logged).</p>
+  <div class="tbl"><table>
+    <thead><tr><th class="num">Off</th><th class="num">Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td class="num">4</td><td><code>magic</code></td><td><code>"CUTE"</code>.</td></tr>
+      <tr><td class="num">4</td><td class="num">1</td><td><code>version</code></td><td><code>0x04</code>.</td></tr>
+      <tr><td class="num">5</td><td class="num">1</td><td><code>flags</code></td><td>Lock-mode bits (folder/timed/delayed/fused/purge/container/keychain/remote-fuse).</td></tr>
+      <tr><td class="num">6</td><td class="num">32</td><td><code>salt</code></td><td>KDF salt.</td></tr>
+      <tr><td class="num">38</td><td class="num">12</td><td><code>nonce</code></td><td>Inner AES-GCM nonce.</td></tr>
+      <tr><td class="num">50</td><td class="num">8</td><td><code>created_at</code></td><td>Unix seconds.</td></tr>
+      <tr><td class="num">58</td><td class="num">4</td><td><code>epoch_len</code></td><td>Seconds per epoch (default 3600).</td></tr>
+      <tr><td class="num">62</td><td class="num">4</td><td><code>valid_from_epoch</code></td><td>Earliest openable epoch (delay lock).</td></tr>
+      <tr><td class="num">66</td><td class="num">4</td><td><code>valid_until_epoch</code></td><td>Latest openable epoch (timed lock).</td></tr>
+      <tr><td class="num">70</td><td class="num">2</td><td><code>max_fuses</code></td><td>Maximum decrypts allowed.</td></tr>
+      <tr><td class="num">72</td><td class="num">2</td><td><code>fuses_remaining</code> <em>(mut)</em></td><td>Decrypts left.</td></tr>
+      <tr><td class="num">74</td><td class="num">32</td><td><code>fuse_tip</code> <em>(mut)</em></td><td>Current hash-chain token tip.</td></tr>
+      <tr><td class="num">106</td><td class="num">32</td><td><code>namespace</code></td><td>Domain-separation namespace.</td></tr>
+      <tr><td class="num">138</td><td class="num">4</td><td><code>kdf_rounds</code></td><td>Password-stretch iterations (0 = unlocked container).</td></tr>
+      <tr><td class="num">142</td><td class="num">32</td><td><code>epoch_chain</code></td><td>Temporal hash chain root.</td></tr>
+      <tr><td class="num">174</td><td class="num">4</td><td><code>heartbeat_epoch</code> <em>(mut)</em></td><td>Last heartbeat epoch.</td></tr>
+      <tr><td class="num">178</td><td class="num">32</td><td><code>container_seed</code></td><td>Per-container random seed.</td></tr>
+      <tr><td class="num">210</td><td class="num">4</td><td><code>vault_size</code></td><td>Bytes of the vault section.</td></tr>
+      <tr><td class="num">214</td><td class="num">4</td><td><code>payload_size</code></td><td>Bytes of the encrypted payload.</td></tr>
+      <tr><td class="num">218</td><td class="num">2</td><td><code>ledger_count</code> <em>(mut)</em></td><td>Audit-log entry count.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>File layout:</strong>
+  <code>[HEADER 220][binding?][VAULT][PAYLOAD][LEDGER][trailers…]</code>. The optional binding
+  section (32 bytes) appears only under <code>FLAG_REMOTE_FUSE</code>: a 16-byte file id plus a
+  16-byte URL hash for anti copy-replay. Keychain binding needs no stored bytes — the id is
+  derived from salt + namespace.</p>
+
+  <h3>Trailer sections</h3>
+  <p>After the ledger, DEPO appends zero or more extensible trailers, each an 8-byte header
+  (4-byte magic + 4-byte LE size) followed by that many data bytes. A
+  <code>trailer_section_find()</code> scan locates them by magic.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Magic</th><th>Section</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>PMSG</code></td><td>Public messages</td><td>Cleartext, always-visible notes (timestamp + UTF-8 text per entry).</td></tr>
+      <tr><td><code>ENGR</code></td><td>Engraved messages</td><td>Per-role encrypted notes; role keys form a downward chain (root→admin→auditor→reader), so level N can read N..3 but not above.</td></tr>
+      <tr><td><code>TOTP</code></td><td>TOTP config</td><td>RFC 6238 time-based 2FA; digits, period, and an AES-GCM-wrapped secret. Code is fed to the KDF as password.</td></tr>
+      <tr><td><code>PKEY</code></td><td>Passkey reference</td><td>64 bytes: key id + salt. On macOS a Secure Enclave P-256 key gated by Touch ID; ECDH secret feeds the KDF.</td></tr>
+      <tr><td><code>FBOX</code></td><td>Fuse box</td><td>97 bytes: renounce flag + refresh-key hash + encrypted content key + salt. When "renounced", a random content key (not the KDF key) encrypts the payload and only password + valid fuse recovers it.</td></tr>
+      <tr><td><code>CLAM</code></td><td>Claimable</td><td>32-byte ephemeral password; first opener decrypts, re-encrypts under their own password, and the trailer is stripped.</td></tr>
+      <tr><td><code>ARCV</code></td><td>Archive</td><td>Role-based multi-file archive body.</td></tr>
+      <tr><td><code>PART</code></td><td>Split part</td><td>Marks a piece of a <code>depo_split</code> multi-part file (rejoined by <code>depo_join</code>).</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Auth primitives</h3>
+  <p>TOTP uses HMAC over <em>CuteHash</em> (the in-tree 256-bit hash) rather than SHA-1;
+  <code>totp_verify()</code> checks the current window ±1 for clock drift and accumulates the
+  match branchlessly to avoid a timing side-channel. Base32 provisioning secrets are decoded
+  for authenticator-app compatibility. An "unlocked" container sets
+  <code>kdf_rounds = 0</code> and derives its key from the fixed passphrase
+  <code>"cutedepo.unlocked"</code> with one round — this is how compression-only
+  <code>.cute</code> files carry no real security but still use the DEPO layout.</p>
+
+  <div class="card sev-ok">
+    <h4><code>depo_fuse_refresh()</code> re-keys the payload</h4>
+    <p>Refresh is a genuine re-key: it decrypts the payload with the master password,
+    generates a fresh outer/inner fuse chain, and re-encrypts by replaying the exact
+    lock engine (<code>do_decrypt</code> → <code>do_encrypt</code>), so crypto, format and the
+    <code>FBOX</code> refresh-key binding are bit-identical to a normal lock. The refresh key
+    authorizes; the master password performs the re-key (as any re-key must). It requires
+    ≥1 remaining fuse (a fully-exhausted container can no longer be decrypted, hence not
+    re-keyed) and is not supported for folder or remote-fuse containers. A one-way hash
+    chain cannot be rewound, and this format never populates the FBOX envelope DEK, so a
+    refresh-key-only rotation (without the master password) is not possible here.</p>
+  </div>
+</section>
+
+<section id="film">
+  <h2>FILM — spectral image codec</h2>
+  <p>Header: <code>include/cutecontainer/film.h</code>. Implementation: <code>src/film/</code>
+  plus Metal (<code>metal/</code>) and OpenCL (<code>opencl/</code>) develop kernels. FILM
+  stores images as spectral energy across 128, 256, or 512 wavelength bands
+  (<code>cf_spectral_mode</code>) sampled between <code>wavelength_min</code> and
+  <code>wavelength_max</code> (defaults 380–780&nbsp;nm), rather than as RGB.</p>
+
+  <p>Its own container magic is <code>"CFSP"</code> (<code>CF_MAGIC</code>, version
+  <code>0x01</code>, 64-byte header) — the format the encode/decode paths use internally; the
+  unified envelope detects it as <code>CC_TYPE_FILM</code>. A <code>CF_FLAG_ENCRYPTED</code>
+  bit exists for encrypted spectral payloads.</p>
+
+  <p>The pipeline: <code>cf_rgba_to_spectral()</code> uplifts ordinary RGB into spectral bands;
+  <code>cf_spectral_to_rgba()</code> (and a Metal variant) projects back through CIE 1931 color
+  matching; <code>cf_film_develop_cpu()</code> / <code>cf_film_develop_metal()</code> apply a
+  film response curve. Delta coding and band de-interleaving have ASM hot paths
+  (<code>cf_delta_encode_row</code>, <code>cf_deinterleave_band</code>) with weak C defaults.
+  Film curves ship as presets: default, negative, reversal, cinema. Per project rule the
+  Metal/OpenCL develop path is <strong>build-host only</strong> and must not run inside the
+  initramfs; the CPU develop path is the portable fallback.</p>
+</section>
+
+<section id="wal">
+  <h2>WAL rail — O(1) metadata</h2>
+  <p>Header: <code>include/cutecontainer/wal.h</code>. Implementation:
+  <code>src/core/wal.c</code>. The WAL (Write-Ahead Log) is a cleartext, append-only index
+  appended after the payload as a trailer, or stored as a <code>.cute.wal</code> sidecar. Its
+  whole reason to exist: answer "what type / how big / when / part of what set" without
+  decrypting or decompressing the payload — the header comment quotes metadata reads on the
+  order of nanoseconds versus microseconds for a full open.</p>
+
+  <h3>Trailer layout</h3>
+  <pre><code>[4]  "WALR"            magic (header)
+[4]  wal_size          total trailer bytes incl. this header
+[4]  entry_count
+[4]  flags
+[entry_count x 128]    cc_wal_entry records
+[64 or less]           cc_wal_summary (packed)
+[4]  "WALR"            footer magic  (enables backward scan)
+[4]  wal_size          footer size   (enables backward seek from EOF)</code></pre>
+  <p>Because the footer repeats the magic and size, <code>cc_wal_open()</code> can seek from
+  EOF and find the trailer without knowing where the payload ends — the design principle is
+  "tail-readable". Entries are a fixed 128 bytes (<code>CC_WAL_ENTRY_SIZE</code>) so random
+  access by index is O(1).</p>
+
+  <h3>Entry (128 bytes) and summary (64 bytes)</h3>
+  <p>Each <code>cc_wal_entry</code> records a typed event (created / modified / wrapped /
+  layered / accessed / linked / variant / collection / sealed / custom), a monotonic
+  <code>sequence</code>, a timestamp, the content type and layer flags at that point, original
+  and stored sizes, a 16-byte collection UUID + sequence for multi-file sets, the SHA3-256
+  content hash copied from the header, and an 8-byte truncated <code>prev_hash</code> forming a
+  tamper-evident chain (<code>cc_wal_verify_chain()</code>). The <code>cc_wal_summary</code> is
+  a packed snapshot of current state at the tail — content type, layers, sizes, created/modified
+  timestamps, and content hash — so the quick queries (<code>cc_wal_content_type</code>,
+  <code>cc_wal_original_size</code>, …) answer straight from the summary with no iteration. The
+  summary struct is intentionally <em>not</em> padded to 64 bytes so the footer magic/size can
+  follow immediately.</p>
+</section>
+
+<section id="volume">
+  <h2>Volumes — asset packs</h2>
+  <p>Header: <code>include/cutecontainer/volume.h</code>. Implementation:
+  <code>src/core/volume.c</code>. A volume is one <code>.cute</code> file
+  (<code>CC_TYPE_RAW</code>, no envelope layers) holding many individually addressable assets.
+  The meta section carries the manifest; the payload concatenates the asset bodies; the WAL
+  trailer is the table of contents. Mounting reads only the WAL + manifest — no asset body is
+  touched until <code>cc_vol_load()</code>, which decompresses (or decrypts) that one asset on
+  demand.</p>
+
+  <p>Each <code>cc_vol_entry</code> stores the asset path, its byte offset within the payload,
+  stored and original sizes, per-asset flags (<code>CC_VOL_RAW</code> /
+  <code>CC_VOL_COMPRESS</code> / <code>CC_VOL_ENCRYPT</code> / <code>PRELOAD</code> /
+  <code>STREAM</code>), an optional wrap type, a user group index (for LOD/level grouping),
+  and the asset's SHA3-256. Queries can find assets by path, by group, by prefix, or by wrap
+  type.</p>
+
+  <p>Two larger surfaces sit on top of the base volume, both broad in the header and partial
+  in practice:</p>
+  <ul>
+    <li><strong>Executable volumes</strong> — a signed <code>cc_exec_manifest</code> declares
+    per-platform entry points (native binaries or scripts, with interpreter hints for
+    shell/Lua/Python/Node/Wasm/…). <code>cc_vol_exec()</code> extracts the entry point plus
+    <code>PRELOAD</code> assets into a temp sandbox, sets <code>$CUTE_VOLUME</code> and
+    <code>$CUTE_SANDBOX</code>, launches the process, and returns its exit code. Because the
+    manifest is part of the signed volume, you cannot inject an entry point without breaking
+    the WAL content hash. This is the <code>CC_TYPE_APP</code> / <code>.moeapp</code> mechanism.</li>
+    <li><strong>Overlay filesystem</strong> — the volume itself is read-only, so a writable
+    overlay directory (per-OS: <code>~/Library/Application Support/&lt;bundle&gt;</code>,
+    <code>~/.local/share/&lt;bundle&gt;</code>, <code>%APPDATA%/&lt;bundle&gt;</code>) provides
+    a union-mount write layer. <code>cc_vol_load_overlay()</code> checks the overlay first, then
+    the volume; writes always land in the overlay so saves/config/mods never mutate the pack.</li>
+  </ul>
+</section>
+
+<section id="wrap">
+  <h2>Wrappers — Universal Content Description</h2>
+  <p>Header: <code>include/cutecontainer/wrap.h</code>. Implementation:
+  <code>src/core/wrap.c</code>. Wrappers are typed metadata schemas describing what a payload
+  <em>is</em> — image, spectral, audio, video, 3D scene, geometry, material, document, ML
+  model, and a long tail of game-dev (texture, sprite, skeleton, animation, tilemap, shader,
+  level, physics, navmesh, voxel, terrain, prefab…), VFX (EXR-ext, DPX, HDR, ACES), and office
+  types (spreadsheet, presentation, richtext, database, chart, diagram, calendar, notebook,
+  vector…). Wrappers <em>compose</em>: one payload can carry several overlapping wrappers (e.g.
+  image + spectral + color profile).</p>
+
+  <h3>Serialization (in the container meta section)</h3>
+  <pre><code>[4] wrap_count (u32)
+for each wrapper:
+  [4] wrap_type (u32)
+  [4] wrap_size (u32, total incl. this 8-byte header)
+  [wrap_size - 8] type-specific struct</code></pre>
+  <p><code>cc_wrap_serialize()</code> / <code>cc_wrap_deserialize()</code> move a
+  <code>cc_wrap_set</code> (up to 16 wrappers, 8 variants, 32 asset refs) to and from those
+  bytes. Variants describe alternative representations (proxy/hdr/lod0) pointing at payload
+  offsets; asset refs point at other <code>.cute</code> files by SHA3-256 and can be embedded,
+  external, or network.</p>
+
+  <div class="card sev-stub">
+    <h4>Import / export bridges are stubs</h4>
+    <p><code>cc_wrap_import()</code> and <code>cc_wrap_export()</code> are marked
+    <code>TODO: implement format-specific import/export bridges</code> in
+    <code>src/core/wrap.c</code>. The wrapper <em>schema</em> and its serialization are real;
+    the "read an external file and produce the right wrappers" bridges are not yet written.</p>
+  </div>
+</section>
+
+<section id="archive">
+  <h2>Archive interop</h2>
+  <p>Header: <code>include/cutecontainer/archive.h</code>. Implementation:
+  <code>src/core/archive.c</code> (~1600 lines). This is the multi-format engine behind the
+  file-manager GUI — a unified read/browse/extract/create API over
+  <code>.cute</code>, zip, tar, tar.gz, tar.bz2, tar.xz, 7z, and rar. Format detection reads
+  magic bytes: ZIP local/central/EOCD signatures (<code>0x04034b50</code> etc.), 7z
+  (<code>37 7A BC AF 27 1C</code>), RAR (<code>"Rar!"</code>), xz (<code>FD 37 7A 58 5A 00</code>),
+  and POSIX tar (<code>"ustar"</code> at offset 257).</p>
+
+  <p>The <strong>read</strong> side is broad; the <strong>write</strong> side is deliberately
+  narrow. <code>cc_archive_create()</code> only produces zip (STORED, i.e. no compression) and
+  tar (POSIX ustar) — every other format is write-stubbed and the CLI fails fast with a clear
+  message listing what is supported. 7z and rar listing/extraction shells out to the system
+  <code>7z</code> tool when present. <code>cc_archive_convert()</code> and the self-extracting
+  executable builder <code>cc_sfx_build()</code> are declared but not implemented. The tar
+  writer refuses paths too long for ustar rather than truncating, and the zip writer rejects
+  entries over 4&nbsp;GiB (ZIP64 is a <code>TODO</code>).</p>
+</section>
+
+<section id="sdk">
+  <h2>Module SDK</h2>
+  <p>Header: <code>include/cutecontainer/sdk.h</code>. Implementation:
+  <code>src/core/sdk.c</code>. Codecs are exposed as <code>cc_module</code> descriptors — a
+  name, description, content type, SDK version, a capability bitmask, and function pointers for
+  <code>probe / encode / decode / info / free_buf</code>. Modules can be built-in (statically
+  registered at startup) or dynamic (a <code>.dylib</code>/<code>.so</code>/<code>.dll</code>
+  exporting <code>cc_module_init</code>).</p>
+
+  <p><code>cc_sdk_init()</code> registers the four built-ins — <code>press</code>,
+  <code>crypt</code>, <code>film</code>, <code>depo</code>. <code>cc_sdk_init_full()</code> then
+  scans <code>~/.cutecontainer/modules</code>, <code>/usr/local/lib/cutecontainer/modules</code>,
+  and (macOS) <code>/Library/Application Support/cutecontainer/modules</code> for dynamic
+  modules. Registration is de-duplicated by content type and rejects modules built against a
+  different <code>CC_SDK_VERSION</code> (currently <code>1</code>); the registry holds up to
+  <code>CC_MAX_MODULES</code> = 32. <code>cc_probe_module()</code> tries container detection
+  first, then falls back to asking each module's <code>probe()</code>.</p>
+
+  <div class="tbl"><table>
+    <thead><tr><th>Module</th><th>Type</th><th>Caps</th><th>Probe magic</th></tr></thead>
+    <tbody>
+      <tr><td><code>press</code></td><td><code>CC_TYPE_PRESS</code></td><td>encode+decode+asm</td><td><code>"PRSS"</code></td></tr>
+      <tr><td><code>crypt</code></td><td><code>CC_TYPE_CRYPT</code></td><td>encode+decode+asm</td><td><code>CC_PIPE_MAGIC</code> + version byte</td></tr>
+      <tr><td><code>film</code></td><td><code>CC_TYPE_FILM</code></td><td>—</td><td><code>"CFSP"</code></td></tr>
+      <tr><td><code>depo</code></td><td><code>CC_TYPE_DEPO</code></td><td>encode+decode+asm</td><td><code>"CUTE"</code> + version <code>0x02</code>–<code>0x04</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Note the SDK <code>decode</code> for <code>crypt</code> and <code>depo</code> deliberately
+  returns an error: neither can decrypt without a key/password that the generic decode
+  signature has no way to pass. Callers use the pipe / depo APIs directly for those.</p>
+</section>
+
+<section id="cli">
+  <h2>CLI reference</h2>
+  <p>Source: <code>src/cli/main.c</code>. The binary is <code>cutecontainer-cli</code>.
+  <code>main()</code> calls <code>cc_sdk_init_full()</code> then dispatches on
+  <code>argv[1]</code>. A bare file path with no command falls through to auto-detect.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Command</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>compress [-l 1-9] &lt;file&gt;</code></td><td>Wrap in a <code>CC_TYPE_RAW</code> container with the compressed layer; writes <code>&lt;file&gt;.cute</code> and prints the ratio.</td></tr>
+      <tr><td><code>decompress &lt;file&gt;</code></td><td>Open the container and write the payload back, stripping a trailing <code>.cute</code> (else appends <code>.out</code>).</td></tr>
+      <tr><td><code>lock [-p pw] [-o out] [--fuses N] [--timed N] [--delay N] [--purge] [--keychain] [--engrave TEXT] [--engrave-role ROLE] [--public TEXT] [--fuse-box] [--refresh-key PASS] &lt;file&gt;</code></td><td>DEPO-encrypt with a password and optional lock modes; prompts for the password if <code>-p</code> is omitted.</td></tr>
+      <tr><td><code>unlock [-p pw] &lt;file.cute&gt;</code></td><td>DEPO-decrypt; strips <code>.cute</code> (else appends <code>.unlocked</code>).</td></tr>
+      <tr><td><code>info [--json] &lt;file&gt;</code></td><td>Show type, container header fields, and module <code>info()</code>. <code>--json</code> emits a structured object (used by the GUI) without opening the payload.</td></tr>
+      <tr><td><code>modules</code></td><td>List registered modules with type, caps, and description.</td></tr>
+      <tr><td><code>archive detect|list|extract|create …</code></td><td>Multi-format archive ops (see below).</td></tr>
+      <tr><td><code>refresh -k &lt;key&gt; [-p &lt;master-pw&gt;] [--fuses N] &lt;file.cute&gt;</code></td><td>Re-key a fuse-box file and refill its fuses (see <a href="#depo">DEPO</a>). Refresh key authorizes; master password re-keys (prompted if <code>-p</code> omitted).</td></tr>
+      <tr><td><code>&lt;file&gt;</code> (no command)</td><td>Auto-detect: known container types decompress; <code>CC_TYPE_APP</code> prints a hint to run it with its engine; unknown input is compressed.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Archive sub-commands</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Sub-command</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>archive detect &lt;path&gt;</code></td><td>Print the detected format name.</td></tr>
+      <tr><td><code>archive list &lt;path&gt;</code></td><td>JSON listing of entries (path, sizes, mtime, is_dir/encrypted/symlink).</td></tr>
+      <tr><td><code>archive extract &lt;path&gt; -o &lt;dest&gt; [-i &lt;index&gt;]</code></td><td>Extract all entries, or one by index.</td></tr>
+      <tr><td><code>archive create [-f &lt;fmt&gt;] &lt;out&gt; &lt;files…&gt;</code></td><td>Create an archive; format from <code>-f</code> or the output extension, defaulting to <code>cute</code>. Only zip/tar actually write.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The <code>info --json</code> path re-parses the raw header bytes itself (rather than
+  re-opening the container) precisely so it never triggers side-effecting decrypt/decompress —
+  and it parses the module's <code>key: value</code> info text into a <code>fields</code> map so
+  the GUI can render structured rows.</p>
+  <p>The <code>cc-README.md</code> / project notes also reference simplified
+  <code>cute-pack</code> / <code>cute-unpack</code> / <code>cute-inspect</code> tools used by
+  the MoeNix initramfs path; the primary in-repo CLI is the unified
+  <code>cutecontainer-cli</code> documented above.</p>
+</section>
+
+<section id="api">
+  <h2>Public API surface</h2>
+  <h3>Container (<code>container.h</code>)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Function</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>cc_container *cc_container_create(cc_content_type)</code></td><td>Allocate a container of a given type, default compression level 5.</td></tr>
+      <tr><td><code>cc_container *cc_container_open(const uint8_t*, size_t)</code></td><td>Parse a buffer; reverses encryption then compression on the v5 path.</td></tr>
+      <tr><td><code>cc_container *cc_container_open_file(const char*)</code></td><td>Read a file and open it.</td></tr>
+      <tr><td><code>void cc_container_set_meta / set_payload(…)</code></td><td>Copy in the meta / payload bytes (payload also seeds <code>original_size</code>).</td></tr>
+      <tr><td><code>void cc_container_set_layers(cc_container*, uint16_t)</code></td><td>Choose compressed/encrypted layers.</td></tr>
+      <tr><td><code>void cc_container_set_compression_level(cc_container*, int)</code></td><td>Clamp to 1–9; consulted only when compressed.</td></tr>
+      <tr><td><code>void cc_container_set_encrypt_key(…, pk[1184]) / set_decrypt_key(…, sk[2400])</code></td><td>Provide Kyber public / secret key.</td></tr>
+      <tr><td><code>int cc_container_write(cc_container*, uint8_t**, size_t*)</code></td><td>Serialize to a buffer (caller frees).</td></tr>
+      <tr><td><code>int cc_container_write_file(cc_container*, const char*)</code></td><td>Serialize to a file.</td></tr>
+      <tr><td><code>cc_container_type / _meta / _payload / _layers / _original_size(…)</code></td><td>Accessors.</td></tr>
+      <tr><td><code>cc_content_type cc_container_detect(const uint8_t*, size_t)</code></td><td>Classify a buffer (see <a href="#detect">Detection</a>).</td></tr>
+      <tr><td><code>const char *cc_content_type_name(cc_content_type)</code></td><td>"raw"/"press"/"crypt"/"film"/"depo"/"app"/"unknown".</td></tr>
+      <tr><td><code>void cc_container_destroy(cc_container*)</code></td><td>Free owned buffers.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Press (<code>press.h</code>)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Function</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>int64_t cp_compress(src, src_len, dst, dst_cap, level)</code></td><td>Compress; returns byte count or negative error.</td></tr>
+      <tr><td><code>int64_t cp_decompress(src, src_len, dst, dst_cap)</code></td><td>Decompress into a caller buffer.</td></tr>
+      <tr><td><code>size_t cp_compress_bound(size_t)</code></td><td>Worst-case output size for allocation.</td></tr>
+      <tr><td><code>uint64_t cp_original_size(const uint8_t *header)</code></td><td>Read the 8-byte size field (validates <code>PRSS</code> magic).</td></tr>
+      <tr><td><code>cp_rans_encode / cp_rans_decode / cp_find_match / cp_memcopy / cp_xxhash32</code></td><td>ASM entry points with C fallbacks.</td></tr>
+      <tr><td><code>void cp_freq_count / cp_freq_normalize(…)</code></td><td>Build and normalize the 256-symbol frequency table.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>DEPO (<code>depo.h</code>)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Function</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>int depo_encrypt_file / depo_encrypt_buf(…, depo_opts*)</code></td><td>Lock a file/buffer into a v4 container. The <code>_buf</code> path marshals through an owner-only (0600) temp file so it shares the exact file-API crypto/format — see note below.</td></tr>
+      <tr><td><code>int depo_decrypt_file / depo_decrypt_buf(…, depo_opts*)</code></td><td>Unlock (buffer variant same marshalling as above).</td></tr>
+      <tr><td><code>int depo_archive_encrypt / _decrypt / _list(…)</code></td><td>Role-based ARCV archive ops. <code>_list</code> is a <span class="chip c-stub">stub</span> (returns −1) — use the CLI <code>archive list</code>, which prints JSON, meanwhile.</td></tr>
+      <tr><td><code>int depo_info(data, len, buf, cap) / depo_verify(data, len)</code></td><td>Describe / integrity-check without unlocking.</td></tr>
+      <tr><td><code>int depo_split(path, part_size_mb) / depo_join(part0, out)</code></td><td>Split into / rejoin PART files.</td></tr>
+      <tr><td><code>int depo_fuse_refresh(path, master_password, refresh_key, new_fuses)</code></td><td>Re-key a fuse-box payload and refill fuses; refresh key authorizes, master password re-keys.</td></tr>
+      <tr><td><code>depo_secure_zero / _harden_process / _secure_alloc / _secure_free</code></td><td>Security helpers (the Windows stub provides the zeroing subset).</td></tr>
+      <tr><td><code>depo_opts depo_opts_default(void)</code></td><td>Populate default options (epoch_len 3600, kdf_rounds 100000).</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>WAL / Volume / Wrap / Archive</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Function</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>cc_wal_open / _open_file / _append / _get / _summary_get(…)</code></td><td>Open, append to, and read the WAL rail.</td></tr>
+      <tr><td><code>cc_wal_content_type / _original_size / _layer_flags / _created_at(…)</code></td><td>O(1) queries answered from the summary.</td></tr>
+      <tr><td><code>cc_wal_verify_chain / _merge / _find_collection(…)</code></td><td>Integrity and multi-file collection indexing.</td></tr>
+      <tr><td><code>cc_vol_mount / _mount_mem / _unmount(…)</code></td><td>Mount a volume (reads WAL + manifest only).</td></tr>
+      <tr><td><code>cc_vol_asset_count / _asset_path / _find / _find_group / _find_prefix(…)</code></td><td>Browse assets without decompressing.</td></tr>
+      <tr><td><code>cc_vol_load / _load_index / _load_into / _free(…)</code></td><td>Decompress one asset on demand.</td></tr>
+      <tr><td><code>cc_vol_builder_create / _add_file / _add_buf / _finish(…)</code></td><td>Build a volume.</td></tr>
+      <tr><td><code>cc_vol_exec / _exec_args / _exec_manifest(…)</code></td><td>Run an executable volume's platform entry point.</td></tr>
+      <tr><td><code>cc_wrap_init / _add / _find / _serialize / _deserialize(…)</code></td><td>Manage a wrapper set in the meta section.</td></tr>
+      <tr><td><code>cc_archive_open / _count / _entry_at / _extract / _extract_all(…)</code></td><td>Read and extract any supported archive.</td></tr>
+      <tr><td><code>cc_archive_create / _add_file / _finish(…)</code></td><td>Write (zip STORED / tar ustar only).</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>SDK (<code>sdk.h</code>)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Function</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>void cc_sdk_init(void) / cc_sdk_init_full(void)</code></td><td>Register built-ins; full also scans module dirs.</td></tr>
+      <tr><td><code>int cc_register_module(const cc_module*)</code></td><td>Register a module (version-checked, de-duped by type).</td></tr>
+      <tr><td><code>const cc_module *cc_find_module(type) / cc_probe_module(data, len)</code></td><td>Look up by type or by probing.</td></tr>
+      <tr><td><code>int cc_list_modules(out, max)</code></td><td>Enumerate registered modules.</td></tr>
+      <tr><td><code>int cc_load_module(path) / cc_load_modules(dir)</code></td><td>Load dynamic modules.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="build">
+  <h2>Build &amp; dependency graph</h2>
+  <p>Primary build is CMake (<code>CMakeLists.txt</code>, project <code>cutecontainer</code>
+  in C + ASM). It produces the static <code>libcutecontainer</code> library and the
+  <code>cutecontainer-cli</code> executable, plus a macOS <code>cutecontainer-lm</code> bundle
+  and the test/bench executables (<code>test_container</code>, <code>test_film</code>,
+  <code>test_wrap</code>, <code>test_wal</code>, <code>bench_wal</code>, <code>test_volume</code>).
+  <code>build.sh</code> / <code>build.bat</code> wrap the CMake invocation; a Switch homebrew
+  target lives under <code>switch/</code>.</p>
+  <pre><code>mkdir build &amp;&amp; cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake --build . -j
+ctest --output-on-failure</code></pre>
+  <p>On macOS CMake links the <code>Security</code>, <code>Metal</code>, <code>OpenCL</code> and
+  <code>Compression</code> frameworks; on Linux it links <code>dl</code> + threads; on Windows
+  it links <code>bcrypt</code> (and swaps in <code>depo_stub.c</code> for the non-portable depo
+  translation unit). The core format itself pulls in no third-party libraries — SHA3, rANS/LZ,
+  and the crypto are all in-tree per the project's no-external-deps rule.</p>
+
+  <h3>Place in the cutestack graph</h3>
+  <p><code>cutecontainer</code> is one of the four independent <em>base</em> repos
+  (<code>xcess</code>, <code>catime</code>, <code>pompom</code>, <code>cutecontainer</code>).
+  <code>lsc</code> depends on <code>xcess</code>; the <code>chxx</code> compositor composes all
+  five via flat <code>../sibling</code> paths and compiles cutecontainer's CLI in via
+  <code>-Dmain=</code>, so <code>chxx</code>'s non-<code>lsc</code> commands forward to
+  cutecontainer. <code>cc-gui</code> shells out to <code>chxx</code>'s unified binary.
+  <code>emmr-aes</code> and <code>emcurve</code> are standalone and not part of this composition.
+  Downstream, <code>rotocoin-security</code> (in <code>../playground</code>) probes this repo
+  and needs only a couple of <code>depo_</code> symbols — the reason the Windows stub exists.</p>
+</section>
+
+<section id="glossary">
+  <h2>Glossary</h2>
+  <p>Every name a newcomer will meet, grouped by kind, with where it lives and what it means.</p>
+
+  <h3>Structures &amp; types</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Name</th><th>Where</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>cc_container</code></td><td>container.c</td><td>Opaque in-memory container: type, layers, meta, payload, sizes, hash, keys.</td></tr>
+      <tr><td><code>cc_content_type</code></td><td>container.h</td><td>Enum of payload kinds (raw/press/crypt/film/depo/app).</td></tr>
+      <tr><td><code>cc_module</code></td><td>sdk.h</td><td>Codec descriptor: identity + probe/encode/decode/info/free pointers.</td></tr>
+      <tr><td><code>cc_opt</code></td><td>sdk.h</td><td>Key/value option pair passed to <code>encode()</code>.</td></tr>
+      <tr><td><code>cc_pipe</code></td><td>pipe.c</td><td>Encryption pipeline handle (encrypt or decrypt mode + Kyber key).</td></tr>
+      <tr><td><code>depo_opts</code></td><td>depo.h</td><td>All lock/unlock options: password, flags, epochs, fuses, trailers, output.</td></tr>
+      <tr><td><code>cp_match</code> / <code>cp_rans_sym</code> / <code>cp_rans_state</code></td><td>press.h</td><td>LZ match (offset,length); rANS symbol (freq,cumfreq); 4-way rANS state.</td></tr>
+      <tr><td><code>cp_freq_table</code> / <code>cp_match_ctx</code></td><td>press.h</td><td>Symbol frequency model; hash-chain match-finder context.</td></tr>
+      <tr><td><code>cc_wal_entry</code></td><td>wal.h</td><td>Fixed 128-byte log record (type, seq, timestamp, sizes, hashes).</td></tr>
+      <tr><td><code>cc_wal_summary</code></td><td>wal.h</td><td>Packed 64-byte tail snapshot for O(1) metadata reads.</td></tr>
+      <tr><td><code>cc_wal_entry_type</code></td><td>wal.h</td><td>Enum of log events (created/modified/wrapped/…/sealed/custom).</td></tr>
+      <tr><td><code>cc_volume</code> / <code>cc_vol_builder</code></td><td>volume.h</td><td>Mounted read-only asset pack; builder that writes one.</td></tr>
+      <tr><td><code>cc_vol_entry</code></td><td>volume.h</td><td>Manifest record: path, offset, sizes, flags, wrap type, group, hash.</td></tr>
+      <tr><td><code>cc_exec_manifest</code> / <code>cc_exec_entry</code></td><td>volume.h</td><td>Signed executable-volume metadata: per-platform entry points.</td></tr>
+      <tr><td><code>cc_wrap_set</code> / <code>cc_wrap_entry</code></td><td>wrap.h</td><td>Collection of wrappers + variants + refs; one wrapper entry.</td></tr>
+      <tr><td><code>cc_wrap_image / _spectral / _audio / _video / _scene / …</code></td><td>wrap.h</td><td>Per-type metadata schemas (dozens; see <a href="#wrap">Wrappers</a>).</td></tr>
+      <tr><td><code>cc_wrap_variant</code> / <code>cc_wrap_ref</code></td><td>wrap.h</td><td>Alternative representation; reference to another <code>.cute</code> by hash.</td></tr>
+      <tr><td><code>cc_archive</code> / <code>cc_archive_writer</code> / <code>cc_archive_entry</code></td><td>archive.h</td><td>Open archive handle; writer; one entry (path, sizes, flags).</td></tr>
+      <tr><td><code>cc_archive_format</code></td><td>archive.h</td><td>Enum of interop formats (cute/zip/tar/tar.gz/…/7z/rar).</td></tr>
+      <tr><td><code>cf_image</code> / <code>cf_spectral_mode</code> / <code>cf_film_curve</code></td><td>film.h</td><td>Spectral image; 128/256/512 band mode; film response curve.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Functions (selected core)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Name</th><th>Where</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>cc_container_write / _open</code></td><td>container.c</td><td>Serialize / parse the v5 envelope, applying or reversing layers.</td></tr>
+      <tr><td><code>cc_container_detect</code></td><td>container.c</td><td>Classify a buffer by magic + version.</td></tr>
+      <tr><td><code>cp_compress / cp_decompress</code></td><td>press/</td><td>The rANS+LZ codec entry points.</td></tr>
+      <tr><td><code>cp_original_size</code></td><td>decompress.c</td><td>Read the uncompressed size from a PRSS header.</td></tr>
+      <tr><td><code>cc_pipe_encrypt / cc_pipe_decrypt</code></td><td>pipe.c</td><td>Kyber→SHAKE→AES-GCM encrypt/decrypt.</td></tr>
+      <tr><td><code>derive_key_nonce</code></td><td>pipe.c</td><td>SHAKE-256 KDF from Kyber shared secret to AES key + nonce.</td></tr>
+      <tr><td><code>depo_encrypt_file / depo_decrypt_file</code></td><td>depo.c</td><td>Password-based lock/unlock of the v4 format.</td></tr>
+      <tr><td><code>totp_generate / totp_verify</code></td><td>depo.c</td><td>RFC 6238 codes over HMAC-CuteHash; verify ±1 window, branchless.</td></tr>
+      <tr><td><code>hmac_cutehash</code></td><td>depo.c</td><td>HMAC using the in-tree CuteHash as the hash function.</td></tr>
+      <tr><td><code>trailer_section_find</code></td><td>depo.c</td><td>Locate a trailer (PMSG/ENGR/…/ARCV) by magic.</td></tr>
+      <tr><td><code>cc_wal_open / cc_wal_content_type</code></td><td>wal.c</td><td>Open the trailer; read type from the summary in constant time.</td></tr>
+      <tr><td><code>cc_vol_mount / cc_vol_load</code></td><td>volume.c</td><td>Mount TOC-only; decompress one asset on demand.</td></tr>
+      <tr><td><code>cc_wrap_serialize / cc_wrap_deserialize</code></td><td>wrap.c</td><td>Move a wrapper set to/from meta bytes.</td></tr>
+      <tr><td><code>cc_sdk_init_full</code></td><td>sdk.c</td><td>Register built-ins and scan module directories.</td></tr>
+      <tr><td><code>cc_archive_detect / cc_archive_extract_all</code></td><td>archive.c</td><td>Sniff format by magic; extract every entry.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Constants &amp; macros</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Name</th><th class="num">Value</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>CC_MAGIC</code></td><td class="num">"CUTE"</td><td>Envelope magic.</td></tr>
+      <tr><td><code>CC_CONTAINER_VERSION</code></td><td class="num">0x05</td><td>Current envelope version.</td></tr>
+      <tr><td><code>CC_HEADER_SIZE</code></td><td class="num">64</td><td>Envelope header bytes.</td></tr>
+      <tr><td><code>CC_LAYER_COMPRESSED / _ENCRYPTED</code></td><td class="num">0x0001 / 0x0002</td><td>Layer flag bits.</td></tr>
+      <tr><td><code>CC_TYPE_RAW…CC_TYPE_APP</code></td><td class="num">0x01–0x06</td><td>Content type codes.</td></tr>
+      <tr><td><code>CC_OK / CC_ERR_IO / _FORMAT / _VERSION / _NOMEM</code></td><td class="num">0,-1,-2,-3,-4</td><td>Container return codes.</td></tr>
+      <tr><td><code>CP_MAGIC / CP_VERSION / CP_VERSION_LEGACY</code></td><td class="num">"PRSS" / 0x02 / 0x01</td><td>Press stream identity.</td></tr>
+      <tr><td><code>CP_BLOCK_SIZE / CP_WINDOW_SIZE</code></td><td class="num">256K / 64K</td><td>Block and LZ window sizes.</td></tr>
+      <tr><td><code>CP_MIN_MATCH / CP_MAX_MATCH</code></td><td class="num">4 / 258</td><td>Match length bounds.</td></tr>
+      <tr><td><code>CP_RANS_SCALE / CP_RANS_STREAMS</code></td><td class="num">4096 / 4</td><td>Freq total; interleaved rANS states.</td></tr>
+      <tr><td><code>CP_LEVEL_FAST/DEFAULT/MAX</code></td><td class="num">1 / 5 / 9</td><td>Compression effort levels.</td></tr>
+      <tr><td><code>CP_HDR_SIZE / CP_BLOCK_HDR_SIZE / CP_FREQ_TABLE_SIZE</code></td><td class="num">16 / 8 / 512</td><td>Press header, block header, freq-table sizes.</td></tr>
+      <tr><td><code>DEPO_MAGIC / DEPO_VERSION / DEPO_HDR_SIZE</code></td><td class="num">"CUTE" / 0x04 / 220</td><td>Lock-format identity and header size.</td></tr>
+      <tr><td><code>DEPO_FLAG_FOLDER…REMOTE_FUSE</code></td><td class="num">0x01–0x80</td><td>Lock-mode flag bits.</td></tr>
+      <tr><td><code>KDF_ROUNDS_DEFAULT</code></td><td class="num">100000</td><td>Default password-stretch rounds.</td></tr>
+      <tr><td><code>FBOX_SECTION_SIZE / PKEY_SECTION_SIZE / CLAM_SECTION_SIZE</code></td><td class="num">97 / 64 / 32</td><td>Fixed trailer data sizes.</td></tr>
+      <tr><td><code>TOTP_DIGITS_DEFAULT / TOTP_PERIOD_DEFAULT</code></td><td class="num">6 / 30</td><td>Default TOTP digits and period (s).</td></tr>
+      <tr><td><code>CC_WAL_MAGIC / _ENTRY_SIZE / _SUMMARY_SIZE</code></td><td class="num">"WALR" / 128 / 64</td><td>WAL identity and fixed sizes.</td></tr>
+      <tr><td><code>CC_KYBER_PK_LEN / SK_LEN / CT_LEN / SS_LEN</code></td><td class="num">1184 / 2400 / 1088 / 32</td><td>ML-KEM-768 key/ciphertext/secret sizes.</td></tr>
+      <tr><td><code>CC_AES256_KEY_LEN / NONCE_LEN / TAG_LEN</code></td><td class="num">32 / 12 / 16</td><td>AES-256-GCM sizes.</td></tr>
+      <tr><td><code>CF_MAGIC / CF_VERSION / CF_HEADER_SIZE</code></td><td class="num">"CFSP" / 0x01 / 64</td><td>Spectral codec identity.</td></tr>
+      <tr><td><code>CC_SDK_VERSION / CC_MAX_MODULES</code></td><td class="num">1 / 32</td><td>SDK ABI version; registry capacity.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Globals &amp; statics</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Name</th><th>Where</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>g_modules[]</code> / <code>g_module_count</code></td><td>sdk.c</td><td>The process-wide module registry and its length.</td></tr>
+      <tr><td><code>cc_builtin_press / _crypt / _film / _depo</code></td><td>*_module.c</td><td>The four statically-registered module descriptors.</td></tr>
+      <tr><td><code>role_names[]</code></td><td>depo.c</td><td>{"root","admin","auditor","reader"} for role display.</td></tr>
+      <tr><td><code>b32[]</code></td><td>depo.c</td><td>Static Base32 decode table for TOTP secrets.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>CLI arguments, flags &amp; env vars</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Name</th><th>Scope</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>-l &lt;1-9&gt;</code></td><td>compress</td><td>Compression level.</td></tr>
+      <tr><td><code>-p &lt;pw&gt;</code></td><td>lock / unlock</td><td>Password (prompted if omitted).</td></tr>
+      <tr><td><code>-o &lt;out&gt;</code></td><td>lock / archive extract</td><td>Explicit output path / destination.</td></tr>
+      <tr><td><code>--fuses N</code></td><td>lock / refresh</td><td>Max decrypts / refill count.</td></tr>
+      <tr><td><code>--timed N</code> / <code>--valid-epochs N</code></td><td>lock</td><td>Validity window in epochs.</td></tr>
+      <tr><td><code>--delay N</code> / <code>--delay-epochs N</code></td><td>lock</td><td>Epochs before the file can open.</td></tr>
+      <tr><td><code>--purge</code></td><td>lock</td><td>Self-delete after expiry/exhaustion.</td></tr>
+      <tr><td><code>--keychain</code></td><td>lock</td><td>Bind to the OS keychain (anti copy-replay).</td></tr>
+      <tr><td><code>--engrave TEXT</code> / <code>--engrave-role ROLE</code></td><td>lock</td><td>Role-gated encrypted note (root/admin/auditor/reader).</td></tr>
+      <tr><td><code>--public TEXT</code></td><td>lock</td><td>Cleartext PMSG note.</td></tr>
+      <tr><td><code>--fuse-box</code> / <code>--refresh-key PASS</code></td><td>lock</td><td>Renounce master key; assign a fuse-refill key.</td></tr>
+      <tr><td><code>-k / --key</code>, <code>--force</code></td><td>refresh</td><td>Refresh key; proceed despite the incomplete warning.</td></tr>
+      <tr><td><code>-i &lt;index&gt;</code></td><td>archive extract</td><td>Extract a single entry.</td></tr>
+      <tr><td><code>-f &lt;fmt&gt;</code></td><td>archive create</td><td>Force output format (else from extension).</td></tr>
+      <tr><td><code>--json</code></td><td>info</td><td>Emit structured JSON (no payload open).</td></tr>
+      <tr><td><code>--totp CODE</code></td><td>depo.c getopt</td><td>Supply the current TOTP code as the KDF password.</td></tr>
+      <tr><td><code>$HOME</code></td><td>sdk.c</td><td>Root of <code>~/.cutecontainer/modules</code> dynamic-module scan.</td></tr>
+      <tr><td><code>$CUTE_VOLUME</code> / <code>$CUTE_SANDBOX</code></td><td>volume.c</td><td>Injected into an executed volume's environment.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="limitations">
+  <h2>Current limitations</h2>
+  <p>Read honestly before depending on any of this.</p>
+  <div class="card sev-stub">
+    <h4>The Kyber KEM is not real</h4>
+    <p><code>src/crypt/kyber.c</code> is a sized placeholder — encaps/decaps and the noise
+    sampling are marked "simplified / placeholder". Anything relying on the envelope's
+    encrypted layer or <code>CC_TYPE_CRYPT</code> is <strong>not</strong> post-quantum secure
+    today. Password-based DEPO (AES-256-GCM under a KDF) is the usable encryption path.</p>
+  </div>
+  <div class="card sev-ok">
+    <h4>Fuse refresh re-keys the payload</h4>
+    <p><code>depo_fuse_refresh()</code> now decrypts, generates a fresh fuse chain, and
+    re-encrypts through the lock engine, so a refreshed container still unlocks to the
+    original plaintext with its fuses refilled. It needs the master password and at least
+    one remaining fuse; refresh-key-only rotation is not possible in this format (no
+    envelope DEK is populated at lock time).</p>
+  </div>
+  <div class="card sev-warn">
+    <h4>Buffer-mode DEPO transits a temp file</h4>
+    <p><code>depo_encrypt_buf</code> / <code>depo_decrypt_buf</code> reuse the file-driven
+    lock/unlock core verbatim (identical crypto, KDF, format and trailers) by marshalling
+    through an owner-only (0600) temp file under <code>$TMPDIR</code>, unlinked immediately
+    after use. This means the plaintext side briefly touches the filesystem — the same
+    exposure the file API always has. For a hard in-memory-only guarantee, point
+    <code>$TMPDIR</code> at a tmpfs/ramdisk.</p>
+  </div>
+  <div class="card sev-warn">
+    <h4>Archive writing is narrow</h4>
+    <p>Only zip (STORED, uncompressed) and tar (POSIX ustar) can be <em>created</em>. Reading
+    covers zip/tar/tar.gz/tar.bz2/tar.xz/7z/rar (7z and rar shell out to the system tool).
+    <code>cc_archive_convert()</code> and <code>cc_sfx_build()</code> (self-extracting
+    executables) are unimplemented. Zip writing has no ZIP64, and ustar rejects over-long
+    paths rather than splitting them.</p>
+  </div>
+  <div class="card sev-warn">
+    <h4>Wrapper import/export bridges are TODO</h4>
+    <p>The wrapper schema and its (de)serialization work, but <code>cc_wrap_import()</code> /
+    <code>cc_wrap_export()</code> — the format-specific bridges — are stubs.</p>
+  </div>
+  <div class="card sev-warn">
+    <h4>Encrypted-open is silently non-fatal</h4>
+    <p>Opening an encrypted v5 container without a decrypt key returns the still-encrypted
+    bytes as the "payload". Always inspect <code>cc_container_layers()</code> before trusting
+    what you got, and <code>cc_container_verify()</code> before extracting.</p>
+  </div>
+  <div class="card sev">
+    <h4>Two top-level layouts coexist</h4>
+    <p>The unified v5 envelope and the older DEPO v4 lock format both begin with
+    <code>CUTE</code> and are told apart by the version byte. New work should target the v5
+    envelope; DEPO remains the encrypted-container format with the richer lock-mode feature
+    set. Compute-heavy Metal/OpenCL film develop is build-host only and must never run inside
+    the initramfs.</p>
+  </div>
+</section>
+
+<div class="foot">CuteHeart Exosystems · cutecontainer · generated from source</div>
+</main>
+</div>
+</body></html>

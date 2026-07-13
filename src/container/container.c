@@ -46,6 +46,7 @@ const char *cc_content_type_name(cc_content_type type) {
     case CC_TYPE_CRYPT: return "crypt";
     case CC_TYPE_FILM:  return "film";
     case CC_TYPE_DEPO:  return "depo";
+    case CC_TYPE_APP:   return "app";
     default:            return "unknown";
     }
 }
