@@ -146,3 +146,8 @@ opencl/                    OpenCL compute kernels
 tests/                     test suites + benchmarks
 docs/                      HTML documentation
 ```
+## License
+
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE),
+with a [licensing addendum](LICENSE-ADDENDUM.md) under which the copyright holder
+reserves the right to issue future versions under revised license terms.
