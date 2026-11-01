@@ -313,6 +313,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_SYSTEM_NAME 
 
     add_executable(test_film tests/test_film.c)
     target_link_libraries(test_film cutecontainer)
+    if(NOT APPLE AND NOT WIN32)
+        target_link_libraries(test_film m)  # expf; macOS links libm implicitly
+    endif()
     add_test(NAME film COMMAND test_film)
 
     add_executable(test_wrap tests/test_wrap.c)

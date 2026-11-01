@@ -31,7 +31,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define strcasecmp _stricmp  /* MSVC CRT; <strings.h> is POSIX */
+#else
 #include <strings.h>
+#endif
 
 /* ---- Forward decls (helpers shared across commands) ---- */
 static void json_print_string(FILE *f, const char *s);
