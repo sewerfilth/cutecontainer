@@ -16,6 +16,7 @@ is finished; this doc starts the equivalent pass over `cutecontainer`.
 | `curve.c` / its asm have no test vectors | `src/crypt/curve.c`, `asm/*/crypt/cascade/` | built: `tests/test_curve25519.c`, RFC 7748 §6.1 vectors, both arches (section 2) |
 | `aes256.c`'s S-box is a secret-indexed table lookup (cache-timing) | `src/crypt/aes256.c` | diagnosed; fix planned (section 3a) |
 | `curve.c`'s X25519 asm only linked `if(APPLE)` — no implementation elsewhere | `CMakeLists.txt`, `src/crypt/curve_fallback.c` (new) | built: portable C fallback (weak symbols), verified in isolation with no asm linked at all (section 3) |
+| `curve.c`'s `cc_fe_mul` uses `__uint128_t` — doesn't exist on i686 or any MSVC target | `src/crypt/curve.c` | found via real CI (section 6); not fixed yet, pre-exists on `master`, unrelated to this branch's own changes |
 
 ## 2. The two real breaks, as found
 
@@ -154,3 +155,34 @@ isn't fully independent once its own `WITH_*` flags are on. `CLAUDE.md`'s
 table and dependency graph should get a one-line update once this lands,
 not before — the flags are optional and off by default, so nothing changes
 until a build actually opts in.
+
+## 6. Real CI found a second, unrelated pre-existing gap
+
+Dispatching `release.yml` on this branch (full Linux/Windows/macOS matrix,
+not just `ci.yml`) to validate section 3's `curve_fallback.c` turned up a
+second, independent bug: `curve.c`'s `cc_fe_mul` uses `__uint128_t`
+unconditionally. That's a GCC/Clang extension requiring a 64-bit target —
+it doesn't exist on i686, and MSVC has no 128-bit integer type on any
+target width. Confirmed present, unmodified, on `master`: this isn't
+something this branch introduced, it was always going to fail the same
+way the moment anything tried to actually compile `curve.c` on either
+platform (release.yml had apparently never been run before this branch's
+dispatch, so nothing had caught it).
+
+Result of that run (id `47426047343`):
+
+| target | result |
+|---|---|
+| `linux-x86_64` | **pass** — the platform that mattered most: it had zero implementation of the X25519 symbols before section 3's `curve_fallback.c` |
+| `linux-i686` | fail — `__uint128_t`, pre-existing, not this branch's bug |
+| `windows-x86_64` | fail — same `__uint128_t` issue, via MSVC |
+| `windows-i686` | fail — same |
+| `macos-arm64` | fail — pre-existing CI infra issue (`macos-14-arm64-us-default` runner unsupported), unrelated to any code |
+| `macos-x86_64` | inconclusive — stuck queued, looked like a runner-capacity wait, not a failure |
+
+Not fixed here, left for later: a portable (no-`__uint128_t`) `cc_fe_mul`
+would need the same kind of 32-bit-safe split multiply `curve_fallback.c`
+already uses for `cc_fe_pack`/`unpack` (`CC_WEAK` is the wrong mechanism
+for this one, since `cc_fe_mul` already has a strong, asm-independent C
+definition in `curve.c` itself — this is a portability bug in that
+definition, not a missing-symbol gap like section 3's).
