@@ -1,0 +1,136 @@
+# cutecontainer — hardening
+
+This describes real breaks found in the crypto layer, and the plan to
+close them. It is not a design overview of the whole container format —
+see `cc-README.md` and `docs/cutecontainer-system-manual.html` for that.
+
+## 1. Status
+
+In progress. `pompom` v2 (the sibling stream-cipher/vault/chain library)
+is finished; this doc starts the equivalent pass over `cutecontainer`.
+
+| break | file | status |
+|---|---|---|
+| `kyber.c` encaps/decaps do no real encryption | `src/crypt/kyber.c` | diagnosed; fix planned (section 3) |
+| `cascade.c` signatures forgeable from the public key alone | `src/crypt/cascade.c` | diagnosed; fix planned (section 4) |
+| `curve.c` / its asm have no test vectors | `src/crypt/curve.c`, `asm/*/crypt/cascade/` | not started (section 2) |
+| `aes256.c`'s S-box is a secret-indexed table lookup (cache-timing) | `src/crypt/aes256.c` | diagnosed; fix planned (section 3a) |
+
+## 2. The two real breaks, as found
+
+**`kyber.c`.** `cc_kyber_encaps` never uses the recipient's public key: it
+generates a random 32-byte `m`, sets the 1088-byte ciphertext to `m`
+(zero-padded), and derives the shared secret as `SHA3(m || H(pk))`. Since
+the ciphertext *is* `m` in the clear, anyone who sees it can compute the
+shared secret themselves — no secret key needed. `cc_kyber_decaps`
+mirrors this (copies `m` back out of the ciphertext), so round-trips
+succeed and the code looks correct in isolation; it provides zero
+confidentiality. This is used in exactly one place, `src/crypt/pipe.c`'s
+single-recipient `.cute` file encryption (Kyber encaps → SHAKE-256 KDF →
+AES-256-GCM) — nothing else in the tree depends on Kyber specifically,
+or on NIST FIPS 203 interop.
+
+**`cascade.c`.** `cc_cascade_derive_epoch` computes the per-epoch signing
+key (`epoch_key`) from `p1`/`p2` — the cascade's **public**, ratcheted
+points — and never touches the secret scalars `s1`/`s2` after the initial
+`cc_cascade_plot`. `cc_cascade_verify` recomputes the identical
+`epoch_key` from the public key alone. So signing and verifying do the
+same computation over the same public inputs: anyone holding only the
+public key can derive `epoch_key` and forge a signature. Used by
+`src/crypt/token.c`'s `CascadeToken` (a JWT-like signed, time-windowed
+token) as its only signature scheme.
+
+**`aes256.c`**, found while scoping the KDF step for section 3: the
+comment claims "a constant-time T-table-free approach," but the block
+cipher still does `SBOX[temp[i]]` and `SBOX[block[i]]` — a 256-entry table
+indexed by a secret byte. That is precisely the AES cache-timing
+side-channel (recovering key bytes from which cache lines the lookup
+touches), not something a table-free design would still have. Used by
+`src/crypt/pipe.c` for the AEAD payload step, after whichever KEM derives
+the key.
+
+## 3. Plan: drop Kyber, use an X25519 KEM already in this repo
+
+Kyber's only job here is "encrypt a key to someone's public key" — a
+generic KEM slot, not something that specifically needs lattice math. The
+current implementation provides no security to lose, so there is no real
+downgrade in replacing it; the only thing given up is the (never-actually-
+true) post-quantum claim.
+
+`src/crypt/curve.c` already has a full constant-time X25519 implementation
+— `cc_scalarmult_base`, `cc_scalarmult` (variable-base: real ECDH),
+`cc_scalar_clamp`, asm-backed in `asm/*/crypt/cascade/{fe25519,scalarmult}.S`
+— already used by `cascade.c`, but not for encryption. Plan:
+
+1. Write X25519 known-answer tests against the RFC 7748 test vectors,
+   covering `cc_fe_mul`/`cc_fe_sqr`/`cc_fe_inv`/`cc_fe_pack`/`cc_fe_unpack`
+   and both the C and asm `cc_scalarmult_base`/`cc_scalarmult`, on both
+   arches. Nothing in this tree currently exercises `curve.c` at all —
+   this has to come first, since the KEM and the signature fix (section 4)
+   both build directly on it.
+2. Build an X25519-ECIES KEM: an ephemeral keypair per encryption, ECDH
+   with the recipient's public key. Swap `pipe.c`'s 1088-byte `kyber_ct`
+   header field for a 32-byte ephemeral public point (smaller, too).
+   `cc_kyber_*` stays removed from the pipe format, not patched in place.
+
+## 3a. Plan: reuse cutestack siblings instead of hand-rolling the KDF and cipher
+
+`cutecontainer` is listed in the workspace's `CLAUDE.md` as an
+independent base, but `prong` already sets the precedent for a base
+library taking *optional*, compile-time, flat `../sibling` dependencies
+on already-hardened cutestack code (`WITH_CATIME=1`, `WITH_POMPOM=1`,
+`WITH_EMMR=1`), defaulting to zero siblings so the plain build keeps
+working. Apply the same pattern here instead of writing new KDF/cipher
+code inside `cutecontainer`:
+
+* **KDF, replacing the hand-rolled SHAKE-256 call in `pipe.c`'s
+  `derive_key_nonce`.** `pompom`'s BLAKE3 keyed derivation
+  (`pompom_b3_derive`/`pompom_b3_keyed`, `pompom/include/pompom/blake3.h`)
+  is already exercised by pompom's own BLAKE3 test vectors and used
+  throughout its v2 vault/chain code — reuse it for the ECDH-output → AES-
+  key-and-nonce step rather than adding a second, untested KDF path.
+  `cutecontainer`'s own SHA3/SHAKE stays for content hashing and anything
+  CascadeToken needs it for; only this one KDF call moves.
+* **Symmetric cipher, replacing `aes256.c`'s payload encryption in
+  `pipe.c`.** `emmr-aes` is a side-channel-hardened AES-256 (bitsliced,
+  constant-time, higher-order ISW-masked, asm for both arches) built for
+  exactly the cache-timing class of bug found in section 2's `aes256.c`.
+  Swap the AEAD step in `pipe.c` to it.
+* Both land as `CC_WITH_POMPOM` / `CC_WITH_EMMR` CMake options, flat
+  `../pompom`, `../emmr-aes` include paths, off by default — mirroring
+  `prong`'s `WITH_POMPOM`/`WITH_EMMR`, not a new pattern for this
+  workspace. `aes256.c`'s own table-lookup bug (section 2) still gets
+  fixed on its own terms for anyone building without `CC_WITH_EMMR`.
+* X25519 (ECDH) and the Schnorr signature (section 4) stay
+  `cutecontainer`'s own code in `curve.c` — no cutestack sibling has
+  asymmetric EC primitives to reuse there.
+
+## 4. Plan: a real Schnorr signature over Curve25519 for cascade.c
+
+Keep the cascade's epoch-distortion ratchet (forward secrecy on the
+*public* points stays a sound idea) but stop signing with a value
+derivable from those public points alone. Build a standard Schnorr
+signature, using the same `curve.c` primitives as section 3's KEM:
+
+* `R = r·G` (fresh nonce `r` each signature)
+* `c = H(R, pub, msg)`
+* `s = r + c·priv (mod ℓ)`
+* verify: `s·G == R + c·pub`
+
+The epoch-derived *secret* scalar (not the public point) becomes `priv`
+for that epoch, so a holder of only the public key cannot reproduce `s`.
+
+## 5. What this does not cover
+
+Replacing Kyber here is scoped to `cutecontainer`'s own use of it in
+`pipe.c`. It is not a general "post-quantum vs. classical" decision for
+anything outside this repo, and it does not touch `pompom`, which has no
+Kyber or cascade code of its own.
+
+Taking on `pompom` and `emmr-aes` as optional sibling dependencies (section
+3a) changes `cutecontainer` from the fully independent base `CLAUDE.md`'s
+dependency graph currently describes it as, the same way `prong` already
+isn't fully independent once its own `WITH_*` flags are on. `CLAUDE.md`'s
+table and dependency graph should get a one-line update once this lands,
+not before — the flags are optional and off by default, so nothing changes
+until a build actually opts in.
