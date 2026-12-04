@@ -13,7 +13,7 @@ is finished; this doc starts the equivalent pass over `cutecontainer`.
 |---|---|---|
 | `kyber.c` encaps/decaps do no real encryption | `src/crypt/kyber.c` | diagnosed; fix planned (section 3) |
 | `cascade.c` signatures forgeable from the public key alone | `src/crypt/cascade.c` | diagnosed; fix planned (section 4) |
-| `curve.c` / its asm have no test vectors | `src/crypt/curve.c`, `asm/*/crypt/cascade/` | not started (section 2) |
+| `curve.c` / its asm have no test vectors | `src/crypt/curve.c`, `asm/*/crypt/cascade/` | built: `tests/test_curve25519.c`, RFC 7748 §6.1 vectors, both arches (section 2) |
 | `aes256.c`'s S-box is a secret-indexed table lookup (cache-timing) | `src/crypt/aes256.c` | diagnosed; fix planned (section 3a) |
 
 ## 2. The two real breaks, as found
