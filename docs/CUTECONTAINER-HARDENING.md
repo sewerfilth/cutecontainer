@@ -11,10 +11,11 @@ is finished; this doc starts the equivalent pass over `cutecontainer`.
 
 | break | file | status |
 |---|---|---|
-| `kyber.c` encaps/decaps do no real encryption | `src/crypt/kyber.c` | diagnosed; fix planned (section 3) |
+| `kyber.c` encaps/decaps do no real encryption | `src/crypt/kyber.c` | built: replaced with `crypt/x25519kem.h`, `pipe.c` moved to format v2 (section 3) |
 | `cascade.c` signatures forgeable from the public key alone | `src/crypt/cascade.c` | diagnosed; fix planned (section 4) |
 | `curve.c` / its asm have no test vectors | `src/crypt/curve.c`, `asm/*/crypt/cascade/` | built: `tests/test_curve25519.c`, RFC 7748 §6.1 vectors, both arches (section 2) |
 | `aes256.c`'s S-box is a secret-indexed table lookup (cache-timing) | `src/crypt/aes256.c` | diagnosed; fix planned (section 3a) |
+| `curve.c`'s X25519 asm only linked `if(APPLE)` — no implementation elsewhere | `CMakeLists.txt`, `src/crypt/curve_fallback.c` (new) | built: portable C fallback (weak symbols), verified in isolation with no asm linked at all (section 3) |
 
 ## 2. The two real breaks, as found
 
@@ -49,29 +50,48 @@ touches), not something a table-free design would still have. Used by
 `src/crypt/pipe.c` for the AEAD payload step, after whichever KEM derives
 the key.
 
-## 3. Plan: drop Kyber, use an X25519 KEM already in this repo
+## 3. Done: dropped Kyber, built an X25519 KEM from what was already here
 
-Kyber's only job here is "encrypt a key to someone's public key" — a
+Kyber's only job here was "encrypt a key to someone's public key" — a
 generic KEM slot, not something that specifically needs lattice math. The
-current implementation provides no security to lose, so there is no real
+old implementation provided no security to lose, so there was no real
 downgrade in replacing it; the only thing given up is the (never-actually-
 true) post-quantum claim.
 
-`src/crypt/curve.c` already has a full constant-time X25519 implementation
+`src/crypt/curve.c` already had a full constant-time X25519 implementation
 — `cc_scalarmult_base`, `cc_scalarmult` (variable-base: real ECDH),
-`cc_scalar_clamp`, asm-backed in `asm/*/crypt/cascade/{fe25519,scalarmult}.S`
-— already used by `cascade.c`, but not for encryption. Plan:
+`cc_scalar_clamp` — used by `cascade.c` but not for encryption. Built:
 
-1. Write X25519 known-answer tests against the RFC 7748 test vectors,
-   covering `cc_fe_mul`/`cc_fe_sqr`/`cc_fe_inv`/`cc_fe_pack`/`cc_fe_unpack`
-   and both the C and asm `cc_scalarmult_base`/`cc_scalarmult`, on both
-   arches. Nothing in this tree currently exercises `curve.c` at all —
-   this has to come first, since the KEM and the signature fix (section 4)
-   both build directly on it.
-2. Build an X25519-ECIES KEM: an ephemeral keypair per encryption, ECDH
-   with the recipient's public key. Swap `pipe.c`'s 1088-byte `kyber_ct`
-   header field for a 32-byte ephemeral public point (smaller, too).
-   `cc_kyber_*` stays removed from the pipe format, not patched in place.
+1. `tests/test_curve25519.c`: known-answer tests against RFC 7748 §6.1's
+   Alice/Bob key-exchange vectors. (§5.2's iterated vectors were left out
+   — couldn't be independently confirmed byte-for-byte, and a wrong
+   "known answer" is worse than none.)
+2. `cc_x25519kem_{keygen,encaps,decaps}` (`crypt/x25519kem.h`,
+   `src/crypt/x25519kem.c`): an ephemeral keypair per encryption, ECDH
+   with the recipient's public key, SHAKE-256 KDF binding the ECDH
+   output to both public keys, rejecting a degenerate all-zero ECDH
+   result. `pipe.c` moved to `.cute` format version 2: the 1088-byte
+   `kyber_ct` header field is now a 32-byte ephemeral public key.
+   `cc_kyber_*` and `kyber.h` are removed, not left in place — a KEM that
+   never used its keys has nothing worth patching.
+3. Found along the way: `curve.c`'s X25519 asm (`cc_fe_add`/`sub`/
+   `cswap`/`pack`/`unpack`, `cc_scalarmult{,_base}`, `cc_scalar_clamp`)
+   is only linked `if(APPLE)` in `CMakeLists.txt` (Mach-O-specific
+   relocations) — every other platform (Linux, Windows/MSVC, wasm) had
+   no implementation of those symbols at all. Invisible until something
+   actually called in, which the new KEM now does. Added
+   `src/crypt/curve_fallback.c`: a portable C implementation (RFC 7748
+   §5's reference Montgomery ladder, transcribed directly) as weak
+   symbols, so Apple's asm still overrides it where present. Verified in
+   isolation — built and run against the RFC vectors and the new KEM/pipe
+   tests with *only* this fallback linked, no asm at all, not just as a
+   passenger the asm would otherwise mask.
+
+Tests: `tests/test_x25519kem.c`, `tests/test_pipe.c` — check the exact
+properties the old `kyber.c` lacked (ciphertext isn't the shared secret,
+wrong keys and tampered ciphertexts are rejected, fresh ciphertext/secret
+each call). Container/film's `pk[1184]`/`sk[2400]` fields are now
+`pk[32]`/`sk[32]` throughout.
 
 ## 3a. Plan: reuse cutestack siblings instead of hand-rolling the KDF and cipher
 
