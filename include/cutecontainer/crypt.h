@@ -9,7 +9,7 @@
 
 #include "crypt/aes256.h"
 #include "crypt/sha3.h"
-#include "crypt/kyber.h"
+#include "crypt/x25519kem.h"
 #include "crypt/pipe.h"
 #include "crypt/curve.h"
 #include "crypt/cutehash.h"

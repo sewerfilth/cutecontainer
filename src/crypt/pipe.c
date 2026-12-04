@@ -1,7 +1,7 @@
 #include "cutecontainer/crypt/pipe.h"
 #include "cutecontainer/crypt/aes256.h"
 #include "cutecontainer/crypt/sha3.h"
-#include "cutecontainer/crypt/kyber.h"
+#include "cutecontainer/crypt/x25519kem.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -9,15 +9,15 @@
 /*
  * cutecrypt pipe — the encryption pipeline
  *
- * Encrypt: Kyber encaps → SHAKE-256 KDF → AES-256-GCM
- * Decrypt: Kyber decaps → SHAKE-256 KDF → AES-256-GCM
+ * Encrypt: X25519-ECIES encaps → SHAKE-256 KDF → AES-256-GCM
+ * Decrypt: X25519-ECIES decaps → SHAKE-256 KDF → AES-256-GCM
  *
- * File format (.cute):
+ * File format (.cute), version 2:
  *   "CUTE"             4 bytes   magic
- *   version            1 byte    0x01
+ *   version            1 byte    0x02
  *   flags              1 byte    reserved
  *   content_hash       32 bytes  SHA3-256 of plaintext
- *   kyber_ct           1088 bytes Kyber ciphertext
+ *   kem_ct             32 bytes  X25519 ephemeral public key
  *   nonce              12 bytes  AES-GCM nonce
  *   ciphertext         N bytes   AES-256-GCM (includes 16-byte tag)
  */
@@ -25,40 +25,40 @@
 struct cc_pipe {
     int mode; /* 0 = encrypt, 1 = decrypt */
     union {
-        uint8_t pk[CC_KYBER_PK_LEN];
-        uint8_t sk[CC_KYBER_SK_LEN];
+        uint8_t pk[CC_X25519KEM_PK_LEN];
+        uint8_t sk[CC_X25519KEM_SK_LEN];
     } key;
 };
 
-/* Derive AES key + nonce from Kyber shared secret via SHAKE-256 */
+/* Derive AES key + nonce from the KEM shared secret via SHAKE-256 */
 static void derive_key_nonce(
-    const uint8_t ss[CC_KYBER_SS_LEN],
+    const uint8_t ss[CC_X25519KEM_SS_LEN],
     uint8_t aes_key[CC_AES256_KEY_LEN],
     uint8_t nonce[CC_AES256_NONCE_LEN]
 ) {
     cc_sha3_ctx shake;
     cc_shake256_init(&shake);
     /* Domain separation */
-    const uint8_t label[] = "cutecrypt-pipe-v1";
+    const uint8_t label[] = "cutecrypt-pipe-v2";
     cc_shake256_absorb(&shake, label, sizeof(label) - 1);
-    cc_shake256_absorb(&shake, ss, CC_KYBER_SS_LEN);
+    cc_shake256_absorb(&shake, ss, CC_X25519KEM_SS_LEN);
     cc_shake256_squeeze(&shake, aes_key, CC_AES256_KEY_LEN);
     cc_shake256_squeeze(&shake, nonce, CC_AES256_NONCE_LEN);
 }
 
-cc_pipe *cc_pipe_encrypt_new(const uint8_t pk[CC_KYBER_PK_LEN]) {
+cc_pipe *cc_pipe_encrypt_new(const uint8_t pk[CC_X25519KEM_PK_LEN]) {
     cc_pipe *p = calloc(1, sizeof(*p));
     if (!p) return NULL;
     p->mode = 0;
-    memcpy(p->key.pk, pk, CC_KYBER_PK_LEN);
+    memcpy(p->key.pk, pk, CC_X25519KEM_PK_LEN);
     return p;
 }
 
-cc_pipe *cc_pipe_decrypt_new(const uint8_t sk[CC_KYBER_SK_LEN]) {
+cc_pipe *cc_pipe_decrypt_new(const uint8_t sk[CC_X25519KEM_SK_LEN]) {
     cc_pipe *p = calloc(1, sizeof(*p));
     if (!p) return NULL;
     p->mode = 1;
-    memcpy(p->key.sk, sk, CC_KYBER_SK_LEN);
+    memcpy(p->key.sk, sk, CC_X25519KEM_SK_LEN);
     return p;
 }
 
@@ -73,10 +73,10 @@ int cc_pipe_encrypt(
     uint8_t content_hash[CC_SHA3_256_HASH_LEN];
     cc_sha3_256(plaintext, plaintext_len, content_hash);
 
-    /* Step 2: Kyber encapsulate → shared secret */
-    uint8_t kyber_ct[CC_KYBER_CT_LEN];
-    uint8_t ss[CC_KYBER_SS_LEN];
-    if (cc_kyber_encaps(p->key.pk, kyber_ct, ss) != 0) return -1;
+    /* Step 2: X25519-ECIES encapsulate → shared secret */
+    uint8_t kem_ct[CC_X25519KEM_CT_LEN];
+    uint8_t ss[CC_X25519KEM_SS_LEN];
+    if (cc_x25519kem_encaps(p->key.pk, kem_ct, ss) != 0) return -1;
 
     /* Step 3: KDF → AES key + nonce */
     uint8_t aes_key[CC_AES256_KEY_LEN];
@@ -85,7 +85,7 @@ int cc_pipe_encrypt(
 
     /* Zeroize shared secret */
     volatile uint8_t *vss = ss;
-    for (int i = 0; i < CC_KYBER_SS_LEN; i++) vss[i] = 0;
+    for (int i = 0; i < CC_X25519KEM_SS_LEN; i++) vss[i] = 0;
 
     /* Step 4: AES-256-GCM encrypt */
     size_t total = CC_PIPE_HEADER_LEN + plaintext_len + CC_AES256_TAG_LEN;
@@ -97,8 +97,8 @@ int cc_pipe_encrypt(
     buf[4] = CC_PIPE_VERSION;
     buf[5] = 0; /* flags */
     memcpy(buf + 6, content_hash, 32);
-    memcpy(buf + 38, kyber_ct, CC_KYBER_CT_LEN);
-    memcpy(buf + 38 + CC_KYBER_CT_LEN, nonce, CC_AES256_NONCE_LEN);
+    memcpy(buf + 38, kem_ct, CC_X25519KEM_CT_LEN);
+    memcpy(buf + 38 + CC_X25519KEM_CT_LEN, nonce, CC_AES256_NONCE_LEN);
 
     /* Copy plaintext into ciphertext region for in-place encryption */
     uint8_t *ct_region = buf + CC_PIPE_HEADER_LEN;
@@ -136,14 +136,14 @@ int cc_pipe_decrypt(
 
     /* Parse header */
     const uint8_t *content_hash = data + 6;
-    const uint8_t *kyber_ct = data + 38;
-    const uint8_t *nonce = data + 38 + CC_KYBER_CT_LEN;
+    const uint8_t *kem_ct = data + 38;
+    const uint8_t *nonce = data + 38 + CC_X25519KEM_CT_LEN;
     const uint8_t *ct_region = data + CC_PIPE_HEADER_LEN;
     size_t ct_plus_tag_len = data_len - CC_PIPE_HEADER_LEN;
 
-    /* Step 1: Kyber decapsulate */
-    uint8_t ss[CC_KYBER_SS_LEN];
-    if (cc_kyber_decaps(p->key.sk, kyber_ct, ss) != 0) return -1;
+    /* Step 1: X25519-ECIES decapsulate */
+    uint8_t ss[CC_X25519KEM_SS_LEN];
+    if (cc_x25519kem_decaps(p->key.sk, kem_ct, ss) != 0) return -1;
 
     /* Step 2: KDF */
     uint8_t aes_key[CC_AES256_KEY_LEN];
@@ -151,7 +151,7 @@ int cc_pipe_decrypt(
     derive_key_nonce(ss, aes_key, derived_nonce);
 
     volatile uint8_t *vss = ss;
-    for (int i = 0; i < CC_KYBER_SS_LEN; i++) vss[i] = 0;
+    for (int i = 0; i < CC_X25519KEM_SS_LEN; i++) vss[i] = 0;
 
     /* Step 3: AES-256-GCM decrypt (in-place on copy) */
     uint8_t *buf = malloc(ct_plus_tag_len);

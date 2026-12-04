@@ -171,7 +171,7 @@ int cf_encode_file(const cf_image *img, const char *path, int level)
 /* ---- Public: encode + encrypt ---- */
 
 int cf_encode_encrypted(const cf_image *img, uint8_t **out, size_t *out_len,
-                        int level, const uint8_t pk[1184])
+                        int level, const uint8_t pk[32])
 {
     if (!pk) return CF_ERR_IO;
 

@@ -5,7 +5,7 @@
 #include "cutecontainer/sdk.h"
 #include "cutecontainer/crypt/pipe.h"
 #include "cutecontainer/crypt/aes256.h"
-#include "cutecontainer/crypt/kyber.h"
+#include "cutecontainer/crypt/x25519kem.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -54,7 +54,7 @@ static int crypt_info(const uint8_t *data, size_t len, char *buf, size_t cap)
     snprintf(buf, cap,
         "format:    cutecrypt pipe (v%d)\n"
         "cipher:    AES-256-GCM\n"
-        "kem:       ML-KEM-768 (Kyber)\n"
+        "kem:       X25519-ECIES\n"
         "payload:   ~%zu bytes\n",
         data[4], payload);
     return CC_OK;

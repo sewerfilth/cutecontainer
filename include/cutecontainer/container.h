@@ -48,8 +48,8 @@ cc_container   *cc_container_open_file(const char *path);
 void            cc_container_set_meta(cc_container *c, const void *meta, size_t meta_size);
 void            cc_container_set_payload(cc_container *c, const void *data, size_t size);
 void            cc_container_set_layers(cc_container *c, uint16_t layer_flags);
-void            cc_container_set_encrypt_key(cc_container *c, const uint8_t pk[1184]);
-void            cc_container_set_decrypt_key(cc_container *c, const uint8_t sk[2400]);
+void            cc_container_set_encrypt_key(cc_container *c, const uint8_t pk[32]);
+void            cc_container_set_decrypt_key(cc_container *c, const uint8_t sk[32]);
 
 /* Override the press compression level (1=fast..9=max). Default is
  * CP_LEVEL_DEFAULT (5). Only consulted when CC_LAYER_COMPRESSED is set. */

@@ -33,8 +33,8 @@ struct cc_container {
     uint8_t *payload;   size_t payload_size;
     uint64_t original_size;
     uint8_t  hash[32];
-    uint8_t  pk[1184];  int has_pk;
-    uint8_t  sk[2400];  int has_sk;
+    uint8_t  pk[32];  int has_pk;
+    uint8_t  sk[32];  int has_sk;
     int owns_meta, owns_payload;
     int compression_level;
 };
@@ -93,8 +93,8 @@ void cc_container_set_payload(cc_container *c, const void *data, size_t s) {
 }
 
 void cc_container_set_layers(cc_container *c, uint16_t f) { if (c) c->layer_flags = f; }
-void cc_container_set_encrypt_key(cc_container *c, const uint8_t pk[1184]) { if (!c) return; memcpy(c->pk, pk, 1184); c->has_pk = 1; }
-void cc_container_set_decrypt_key(cc_container *c, const uint8_t sk[2400]) { if (!c) return; memcpy(c->sk, sk, 2400); c->has_sk = 1; }
+void cc_container_set_encrypt_key(cc_container *c, const uint8_t pk[32]) { if (!c) return; memcpy(c->pk, pk, 32); c->has_pk = 1; }
+void cc_container_set_decrypt_key(cc_container *c, const uint8_t sk[32]) { if (!c) return; memcpy(c->sk, sk, 32); c->has_sk = 1; }
 
 int cc_container_write(cc_container *c, uint8_t **out, size_t *out_len) {
     if (!c || !out || !out_len) return CC_ERR_IO;

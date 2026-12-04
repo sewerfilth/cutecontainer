@@ -26,10 +26,12 @@ SRCS=(
   "$ROOT/src/press/rans_fallback.c"
   "$ROOT/src/press/match_fallback.c"
   "$ROOT/src/press/memcopy_fallback.c"
-  # crypt (aes256 + cutehash for depo KDF; pipe+kyber+sha3 for unified enc layer)
+  # crypt (aes256 + cutehash for depo KDF; pipe+x25519kem+sha3 for unified enc layer)
   "$ROOT/src/crypt/aes256.c"
   "$ROOT/src/crypt/sha3.c"
-  "$ROOT/src/crypt/kyber.c"
+  "$ROOT/src/crypt/curve.c"
+  "$ROOT/src/crypt/curve_fallback.c"
+  "$ROOT/src/crypt/x25519kem.c"
   "$ROOT/src/crypt/pipe.c"
   "$ROOT/src/crypt/cutehash.c"
   "$ROOT/src/crypt/cutehash_fallback.c"

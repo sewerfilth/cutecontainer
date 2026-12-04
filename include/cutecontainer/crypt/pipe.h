@@ -11,22 +11,27 @@ extern "C" {
 /*
  * cutecrypt pipe — the high-level encryption pipeline
  *
- * Encrypt:  Kyber encaps → SHAKE-256 KDF → AES-256-GCM
- * Decrypt:  Kyber decaps → SHAKE-256 KDF → AES-256-GCM
+ * Encrypt:  X25519-ECIES encaps → SHAKE-256 KDF → AES-256-GCM
+ * Decrypt:  X25519-ECIES decaps → SHAKE-256 KDF → AES-256-GCM
  *
- * Output format (.cute):
+ * Output format (.cute), version 2:
  *   [4]   magic "CUTE"
- *   [1]   version (0x01)
+ *   [1]   version (0x02)
  *   [1]   flags
  *   [32]  SHA3-256 content hash (pre-encryption integrity)
- *   [1088] Kyber ciphertext (encapsulated shared secret)
+ *   [32]  X25519 ephemeral public key (the KEM ciphertext)
  *   [12]  AES-GCM nonce
  *   [N]   AES-256-GCM ciphertext (includes 16-byte tag)
+ *
+ * Version 1 used a Kyber (ML-KEM-768) ciphertext here instead, and is no
+ * longer readable: that encaps/decaps never used the recipient's key at
+ * all (docs/CUTECONTAINER-HARDENING.md section 2). There is no migration
+ * path from a v1 file other than re-encrypting from the plaintext.
  */
 
 #define CC_PIPE_MAGIC       "CUTE"
-#define CC_PIPE_VERSION     1
-#define CC_PIPE_HEADER_LEN  (4 + 1 + 1 + 32 + 1088 + 12)  /* 1138 bytes */
+#define CC_PIPE_VERSION     2
+#define CC_PIPE_HEADER_LEN  (4 + 1 + 1 + 32 + 32 + 12)  /* 82 bytes */
 #define CC_PIPE_EXT         ".cute"
 
 /* Opaque pipe context */
@@ -34,15 +39,16 @@ typedef struct cc_pipe cc_pipe;
 
 /*
  * Create a pipe for encryption.
- * Takes a Kyber public key. Returns NULL on failure.
+ * Takes an X25519-ECIES public key (cc_x25519kem_keygen). Returns NULL
+ * on failure.
  */
-cc_pipe *cc_pipe_encrypt_new(const uint8_t pk[1184]);
+cc_pipe *cc_pipe_encrypt_new(const uint8_t pk[32]);
 
 /*
  * Create a pipe for decryption.
- * Takes a Kyber secret key. Returns NULL on failure.
+ * Takes an X25519-ECIES secret key. Returns NULL on failure.
  */
-cc_pipe *cc_pipe_decrypt_new(const uint8_t sk[2400]);
+cc_pipe *cc_pipe_decrypt_new(const uint8_t sk[32]);
 
 /*
  * Encrypt a buffer. Allocates output.

@@ -72,12 +72,13 @@ endif()
 set(CRYPT_SOURCES
     src/crypt/aes256.c
     src/crypt/sha3.c
-    src/crypt/kyber.c
+    src/crypt/x25519kem.c
     src/crypt/pipe.c
     src/crypt/cutehash.c
     src/crypt/cutehash_fallback.c
     src/crypt/cascade.c
     src/crypt/curve.c
+    src/crypt/curve_fallback.c
     src/crypt/fuse.c
     src/crypt/token.c
 )
@@ -340,4 +341,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_SYSTEM_NAME 
     add_executable(test_curve25519 tests/test_curve25519.c)
     target_link_libraries(test_curve25519 cutecontainer)
     add_test(NAME curve25519 COMMAND test_curve25519)
+
+    add_executable(test_x25519kem tests/test_x25519kem.c)
+    target_link_libraries(test_x25519kem cutecontainer)
+    add_test(NAME x25519kem COMMAND test_x25519kem)
+
+    add_executable(test_pipe tests/test_pipe.c)
+    target_link_libraries(test_pipe cutecontainer)
+    add_test(NAME pipe COMMAND test_pipe)
 endif()

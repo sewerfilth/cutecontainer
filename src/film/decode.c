@@ -172,7 +172,7 @@ int cf_decode_file(const char *path, cf_image **img)
 /* ---- Public: decrypt + decode ---- */
 
 int cf_decode_encrypted(const uint8_t *data, size_t data_len,
-                        cf_image **img, const uint8_t sk[2400])
+                        cf_image **img, const uint8_t sk[32])
 {
     if (!data || !img || !sk) return CF_ERR_IO;
 
