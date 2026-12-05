@@ -12,7 +12,7 @@ is finished; this doc starts the equivalent pass over `cutecontainer`.
 | break | file | status |
 |---|---|---|
 | `kyber.c` encaps/decaps do no real encryption | `src/crypt/kyber.c` | built: replaced with `crypt/x25519kem.h`, `pipe.c` moved to format v2 (section 3) |
-| `cascade.c` signatures forgeable from the public key alone | `src/crypt/cascade.c` | diagnosed; fix planned (section 4) |
+| `cascade.c` signatures forgeable from the public key alone | `src/crypt/cascade.c` | built: real multi-tree Schnorr signature, `cascade.c`/`token.c` migrated (section 4) |
 | `curve.c` / its asm have no test vectors | `src/crypt/curve.c`, `asm/*/crypt/cascade/` | built: `tests/test_curve25519.c`, RFC 7748 §6.1 vectors, both arches (section 2) |
 | `aes256.c`'s S-box is a secret-indexed table lookup (cache-timing) | `src/crypt/aes256.c` | diagnosed; fix planned (section 3a) |
 | `curve.c`'s X25519 asm only linked `if(APPLE)` — no implementation elsewhere | `CMakeLists.txt`, `src/crypt/curve_fallback.c` (new) | built: portable C fallback (weak symbols), verified in isolation with no asm linked at all (section 3) |
@@ -126,20 +126,90 @@ code inside `cutecontainer`:
   `cutecontainer`'s own code in `curve.c` — no cutestack sibling has
   asymmetric EC primitives to reuse there.
 
-## 4. Plan: a real Schnorr signature over Curve25519 for cascade.c
+## 4. Done: a real multi-tree Schnorr signature for cascade.c
 
-Keep the cascade's epoch-distortion ratchet (forward secrecy on the
-*public* points stays a sound idea) but stop signing with a value
-derivable from those public points alone. Build a standard Schnorr
-signature, using the same `curve.c` primitives as section 3's KEM:
+`curve.c`'s X25519 is Montgomery-ladder only — correct for the KEM's
+ECDH, but structurally unable to do the point *addition* a Schnorr
+verification (`s·G =? R + c·Pub`) needs. Built in five parts:
 
-* `R = r·G` (fresh nonce `r` each signature)
-* `c = H(R, pub, msg)`
-* `s = r + c·priv (mod ℓ)`
-* verify: `s·G == R + c·pub`
+1. **Edwards25519 point arithmetic** (`crypt/ed25519.h`,
+   `src/crypt/ed25519.c`): extended coordinates, the unified
+   add-2008-hwcd-3 addition/doubling formula, built fresh from `d`,
+   the base point, and the group order `L` — all independently
+   verified with exact arithmetic (not transcribed from memory) and
+   cross-checked against multiple published sources.
+2. **Point encode/decode**, including the modular-sqrt recovery of
+   `x` from `y` (exponent `(p+3)/8`, with the `sqrt(-1)` correction
+   when the first candidate doesn't check out).
+3. **A mod-`L` scalar bignum library** (`sc_reduce`, `sc_muladd`):
+   binary long division for the reduction, schoolbook 32-bit-limb
+   multiply for the product — correctness-over-speed on purpose, no
+   Barrett/Montgomery.
+4. **Schnorr sign/verify** on top of 1–3. Not RFC 8032 EdDSA: the
+   challenge hash is SHA3-256 (already in this tree), not the
+   mandated SHA-512 — nothing here needs external Ed25519 interop,
+   only a correct, verifiable signature.
+5. **A two-layer, lazily-built multi-tree** (`crypt/multitree.h`,
+   `src/crypt/multitree.c`) wrapping the Schnorr primitive into an
+   epoch-addressed signing key — the actual replacement for
+   `cascade.c`'s forgeable point-distortion MAC. A small layer-0 "top"
+   tree (`CC_MT_D0=8`, 256 leaves) is built once at keygen; each top
+   leaf's Schnorr key link-signs the root of its own layer-1
+   "section" tree (`CC_MT_D1=8`, 256 leaves), built lazily the first
+   time any epoch in that section is signed. Every leaf's secret is
+   re-derived from the master seed plus its `(layer, index)`
+   coordinates via a keyed SHAKE-256 PRF — nothing per-leaf is stored.
+   Small depths (65536 epochs total) on purpose — "smaller depths
+   first, to de-risk" — before committing to the ~4B-epoch parameters
+   a single flat tree at that scale would otherwise need ~100GB of
+   leaf material (or a full incremental-traversal subsystem) to avoid
+   materializing all at once. Scaling up is a `multitree.h` parameter
+   change, not a format change.
 
-The epoch-derived *secret* scalar (not the public point) becomes `priv`
-for that epoch, so a holder of only the public key cannot reproduce `s`.
+`cascade.c`/`cascade.h` are now a thin wrapper over `multitree.c`:
+`cc_cascade_key`/`pubkey` wrap `cc_mt_key`/`pubkey`, and
+`cc_cascade_sign`/`verify` delegate straight through. The old
+point-distortion state machine (`cc_cascade_derive_epoch`,
+`cc_cascade_advance_from`, `cc_cascade_state`) is gone — the
+multi-tree's leaves are directly addressable by epoch, so there's no
+replay cost left to amortize via cached incremental state.
+
+`CascadeToken` (`token.h`/`token.c`) moves to wire format v2: the old
+format embedded the cascade's two raw public points plus the 64-byte
+MAC derivable from those points alone (section 2's break). The
+signature field is now a full packed multi-tree signature
+(`cc_mt_sig_pack`/`unpack`, `CC_TOKEN_SIG_LEN = CC_MT_SIG_WIRE_LEN`,
+740 bytes) — much larger than the old 64 bytes, the expected cost of
+a hash-based signature over an EC one.
+
+Found and fixed during this build, neither caught by "it builds" —
+real bugs, found the same way section 3's gaps were, by testing
+properties rather than trusting compilation:
+
+* `SQRTM1_EXP_BE` (the `(p-1)/4` exponent used in decode's sqrt
+  correction) had its last byte off by one — caught because a
+  self-consistency test (`scalarmult_base` round-tripping through
+  `ed_decode`) failed for every point except the base point itself
+  (whose sqrt happens to need no correction, so the bug was invisible
+  there).
+* `mul256`'s column accumulator summed up to 8 near-2^64 partial
+  products into one `uint64_t` before a single end-of-column carry
+  pass — silently overflowing. Rewritten as a standard limb-by-limb
+  schoolbook multiply, carry propagated after every individual
+  product. Caught by cross-checking a real sign/verify's intermediate
+  `s` value against independent Python bignum arithmetic, not by any
+  local test initially (the bug didn't trip on the small scalars a
+  first manual check used — overflow needs operands large enough to
+  produce several near-2^64 partial products in the same column).
+
+Tests: `tests/test_ed25519.c` (self-consistency: `L·B==identity`,
+doubling==self-add, sign/verify round trip, forgery rejection — no
+usable official vectors exist for a non-SHA-512 challenge hash),
+`tests/test_multitree.c` (same-section and cross-section signing,
+cache-miss rebuild, boundary epoch, tampered-path/signature rejection,
+cross-key forgery rejection), `tests/test_token.c` (create/verify,
+serialize round trip, tampered-signature/claims rejection, epoch-window
+expiry, cross-key forgery rejection).
 
 ## 5. What this does not cover
 
