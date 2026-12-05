@@ -79,6 +79,7 @@ set(CRYPT_SOURCES
     src/crypt/cascade.c
     src/crypt/curve.c
     src/crypt/curve_fallback.c
+    src/crypt/ed25519.c
     src/crypt/fuse.c
     src/crypt/token.c
 )
@@ -349,4 +350,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CMAKE_SYSTEM_NAME 
     add_executable(test_pipe tests/test_pipe.c)
     target_link_libraries(test_pipe cutecontainer)
     add_test(NAME pipe COMMAND test_pipe)
+
+    add_executable(test_ed25519 tests/test_ed25519.c)
+    target_link_libraries(test_ed25519 cutecontainer)
+    add_test(NAME ed25519 COMMAND test_ed25519)
 endif()
