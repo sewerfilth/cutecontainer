@@ -2,57 +2,51 @@
 #define CUTECONTAINER_CRYPT_CASCADE_H
 
 #include <stdint.h>
-#include "curve.h"
-#include "cutehash.h"
+#include "multitree.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Cascade — time-distorted dual-point key system.
+ * Cascade — time-windowed, epoch-addressed signing key.
  *
- * A cascade key is two curve points (P₁, P₂) derived from a seed.
- * Over time, the points are "distorted" through the CuteHash ARX
- * compression function that evolves the signing key each epoch.
+ * Previously: two curve points distorted forward each epoch through
+ * CuteHash, with the per-epoch signing key derived from those public
+ * points alone — meaning anyone holding only the public key could
+ * recompute it and forge a signature (docs/CUTECONTAINER-HARDENING.md
+ * section 2). That's gone: cc_cascade_key now wraps a real multi-tree
+ * Schnorr signing key (crypt/multitree.h) — each epoch's signature
+ * requires that epoch's leaf secret scalar, derivable only from the
+ * master seed, never from the public key.
  *
- * The distortion is one-way: you can advance the cascade forward
- * but cannot recover past states.
+ * At the current build's depth (CC_MT_D0=CC_MT_D1=8, see multitree.h —
+ * "smaller depths first, to de-risk"), a cascade key supports
+ * CC_MT_MAX_EPOCH (65536) epochs before it runs out; scaling that up
+ * is a parameter change to multitree.h, not a format change here.
  */
 
-#define CC_CASCADE_SEED_LEN     32
+#define CC_CASCADE_SEED_LEN      CC_MT_SEED_LEN
 #define CC_CASCADE_NAMESPACE_LEN 32
-
-/* ---- Cascade keypair ---- */
+#define CC_CASCADE_MAX_EPOCH     CC_MT_MAX_EPOCH
 
 typedef struct {
-    cc_scalar s1;           /* private scalar for P₁ */
-    cc_scalar s2;           /* private scalar for P₂ */
-    cc_point  p1;           /* public point P₁ = s₁·G */
-    cc_point  p2;           /* public point P₂ = s₂·G */
-    uint64_t  plotted_at;   /* seconds since epoch when key was created */
-    uint32_t  epoch_len;    /* seconds per cascade epoch */
-    uint8_t   namespace[CC_CASCADE_NAMESPACE_LEN]; /* CuteHash namespace */
-} cc_cascade_key;
-
-/* Public half only (for verification) */
-typedef struct {
-    cc_point  p1;
-    cc_point  p2;
+    cc_mt_key mt;
     uint64_t  plotted_at;
     uint32_t  epoch_len;
-    uint8_t   namespace[CC_CASCADE_NAMESPACE_LEN];
+    uint8_t   namespace[CC_CASCADE_NAMESPACE_LEN]; /* raw namespace string, kept for wire compatibility; multitree hashes its own copy internally */
+} cc_cascade_key;
+
+typedef struct {
+    cc_mt_pubkey mt;
+    uint64_t     plotted_at;
+    uint32_t     epoch_len;
+    uint8_t      namespace[CC_CASCADE_NAMESPACE_LEN];
 } cc_cascade_pubkey;
 
-/* Snapshot of cascade state at a given epoch */
-typedef struct {
-    cc_point  p1_prime;     /* distorted P₁ at this epoch */
-    cc_point  p2_prime;     /* distorted P₂ at this epoch */
-    uint32_t  epoch;        /* which epoch this state is for */
-    uint8_t   epoch_key[32]; /* derived signing key material for this epoch */
-} cc_cascade_state;
-
-/* ---- API ---- */
+/* A cascade signature is a full multitree signature. */
+typedef cc_mt_sig cc_cascade_sig;
+#define CC_CASCADE_SIG_WIRE_LEN CC_MT_SIG_WIRE_LEN
 
 /*
  * Plot a new cascade keypair from a seed.
@@ -76,30 +70,6 @@ void cc_cascade_pubkey_from(
 );
 
 /*
- * Advance the cascade to a specific epoch.
- * Computes the distorted points and epoch signing key.
- *
- * This replays the cascade from epoch 0, so cost is O(epoch).
- * For frequently-used keys, cache the state and use _advance_from.
- */
-int cc_cascade_derive_epoch(
-    cc_cascade_state *state,
-    const cc_cascade_key *key,
-    uint32_t epoch
-);
-
-/*
- * Advance from a known state to a later epoch.
- * Cost is O(target_epoch - state->epoch).
- */
-int cc_cascade_advance_from(
-    cc_cascade_state *state,
-    const cc_cascade_key *key,
-    const cc_cascade_state *from,
-    uint32_t target_epoch
-);
-
-/*
  * Compute which epoch corresponds to a given timestamp.
  */
 uint32_t cc_cascade_epoch_for(
@@ -108,27 +78,22 @@ uint32_t cc_cascade_epoch_for(
 );
 
 /*
- * Sign a message using the cascade-derived key at a given epoch.
- *   sig:   output 64-byte signature
- *   msg:   message to sign
- *   len:   message length
- *   key:   full cascade keypair
- *   epoch: which epoch to sign at
+ * Sign a message using the cascade key at a given epoch.
+ * Returns 0, or -1 if epoch >= CC_CASCADE_MAX_EPOCH.
  */
 int cc_cascade_sign(
-    uint8_t sig[64],
+    cc_cascade_sig *sig,
     const uint8_t *msg, size_t len,
-    const cc_cascade_key *key,
+    cc_cascade_key *key,
     uint32_t epoch
 );
 
 /*
  * Verify a signature against a cascade public key at a given epoch.
- * The verifier replays the cascade to the claimed epoch.
  * Returns 0 on success, -1 on failure.
  */
 int cc_cascade_verify(
-    const uint8_t sig[64],
+    const cc_cascade_sig *sig,
     const uint8_t *msg, size_t len,
     const cc_cascade_pubkey *pub,
     uint32_t epoch

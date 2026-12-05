@@ -7,8 +7,8 @@
  *   - Scope (namespace domain separation)
  *   - Claims (arbitrary payload)
  *
- * The signature covers all fixed fields + claims using the cascade
- * signing mechanism at the token's epoch.
+ * The signature covers all fixed fields + claims using the cascade's
+ * multi-tree signing mechanism at the token's epoch.
  */
 
 #include <stdlib.h>
@@ -25,10 +25,33 @@ static uint16_t le16_get(const uint8_t *p) { return (uint16_t)p[0] | ((uint16_t)
 static uint32_t le32_get(const uint8_t *p) { return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24); }
 static uint64_t le64_get(const uint8_t *p) { uint64_t v=0; for(int i=0;i<8;i++) v|=(uint64_t)p[i]<<(8*i); return v; }
 
+/* Serialize the signable header + claims (everything but the signature). */
+static uint8_t *build_signable(const cc_token *token, size_t *out_len) {
+    size_t signable_len = CC_TOKEN_HEADER_LEN + token->claims_len;
+    uint8_t *signable = (uint8_t *)malloc(signable_len);
+    if (!signable) return NULL;
+
+    uint8_t *p = signable;
+    *p++ = token->version;
+    memcpy(p, token->namespace, 32); p += 32;
+    le64_put(p, token->issued_at); p += 8;
+    le32_put(p, token->epoch_len); p += 4;
+    le32_put(p, token->epoch); p += 4;
+    memcpy(p, token->fuse_tip, 32); p += 32;
+    le16_put(p, token->max_fuses); p += 2;
+    le16_put(p, token->fuses_remaining); p += 2;
+    le16_put(p, token->claims_len); p += 2;
+    if (token->claims_len > 0 && token->claims)
+        memcpy(p, token->claims, token->claims_len);
+
+    *out_len = signable_len;
+    return signable;
+}
+
 int cc_token_create(
     cc_token *token,
     cc_fuse_chain *fuse_out,
-    const cc_cascade_key *key,
+    cc_cascade_key *key,
     uint16_t fuse_depth,
     const uint8_t *claims, uint16_t claims_len,
     uint64_t now)
@@ -47,10 +70,8 @@ int cc_token_create(
 
     /* Compute the epoch at issuance */
     token->epoch = cc_cascade_epoch_for(key, now);
-
-    /* Copy public points */
-    memcpy(&token->p1, &key->p1, sizeof(cc_point));
-    memcpy(&token->p2, &key->p2, sizeof(cc_point));
+    if (token->epoch >= CC_CASCADE_MAX_EPOCH)
+        return -1;
 
     /* Generate fuse chain */
     int rc = cc_fuse_generate(fuse_out, fuse_depth, NULL);
@@ -76,34 +97,18 @@ int cc_token_create(
     }
     token->claims_len = claims_len;
 
-    /* Serialize the header + claims for signing */
-    size_t signable_len = CC_TOKEN_HEADER_LEN + claims_len;
-    uint8_t *signable = (uint8_t *)malloc(signable_len);
+    size_t signable_len;
+    uint8_t *signable = build_signable(token, &signable_len);
     if (!signable) {
         cc_fuse_free(fuse_out);
         free(token->claims);
         return -1;
     }
 
-    /* Build the signable content (everything except signature) */
-    uint8_t *p = signable;
-    *p++ = token->version;
-    memcpy(p, token->namespace, 32); p += 32;
-    le64_put(p, token->issued_at); p += 8;
-    le32_put(p, token->epoch_len); p += 4;
-    le32_put(p, token->epoch); p += 4;
-    memcpy(p, token->p1.v, 32); p += 32;
-    memcpy(p, token->p2.v, 32); p += 32;
-    memcpy(p, token->fuse_tip, 32); p += 32;
-    le16_put(p, token->max_fuses); p += 2;
-    le16_put(p, token->fuses_remaining); p += 2;
-    le16_put(p, token->claims_len); p += 2;
-    if (claims_len > 0)
-        memcpy(p, token->claims, claims_len);
-
-    /* Sign: cascade_sign over the serialized token body */
-    rc = cc_cascade_sign(token->signature, signable, signable_len,
-                         key, token->epoch);
+    cc_cascade_sig sig;
+    rc = cc_cascade_sign(&sig, signable, signable_len, key, token->epoch);
+    if (rc == 0)
+        cc_mt_sig_pack(token->signature, &sig);
 
     memset(signable, 0, signable_len);
     free(signable);
@@ -141,30 +146,14 @@ int cc_token_verify(
     if (token->fuses_remaining == 0)
         status->exhausted = 1;
 
-    /* Rebuild signable content */
-    size_t signable_len = CC_TOKEN_HEADER_LEN + token->claims_len;
-    uint8_t *signable = (uint8_t *)malloc(signable_len);
+    size_t signable_len;
+    uint8_t *signable = build_signable(token, &signable_len);
     if (!signable)
         return -1;
 
-    uint8_t *p = signable;
-    *p++ = token->version;
-    memcpy(p, token->namespace, 32); p += 32;
-    le64_put(p, token->issued_at); p += 8;
-    le32_put(p, token->epoch_len); p += 4;
-    le32_put(p, token->epoch); p += 4;
-    memcpy(p, token->p1.v, 32); p += 32;
-    memcpy(p, token->p2.v, 32); p += 32;
-    memcpy(p, token->fuse_tip, 32); p += 32;
-    le16_put(p, token->max_fuses); p += 2;
-    le16_put(p, token->fuses_remaining); p += 2;
-    le16_put(p, token->claims_len); p += 2;
-    if (token->claims_len > 0 && token->claims)
-        memcpy(p, token->claims, token->claims_len);
-
-    /* Verify cascade signature */
-    int rc = cc_cascade_verify(token->signature, signable, signable_len,
-                               pub, token->epoch);
+    cc_cascade_sig sig;
+    cc_mt_sig_unpack(&sig, token->signature);
+    int rc = cc_cascade_verify(&sig, signable, signable_len, pub, token->epoch);
 
     memset(signable, 0, signable_len);
     free(signable);
@@ -188,8 +177,6 @@ int cc_token_serialize(
     le64_put(p, token->issued_at); p += 8;
     le32_put(p, token->epoch_len); p += 4;
     le32_put(p, token->epoch); p += 4;
-    memcpy(p, token->p1.v, 32); p += 32;
-    memcpy(p, token->p2.v, 32); p += 32;
     memcpy(p, token->fuse_tip, 32); p += 32;
     le16_put(p, token->max_fuses); p += 2;
     le16_put(p, token->fuses_remaining); p += 2;
@@ -220,8 +207,6 @@ int cc_token_deserialize(
     token->issued_at = le64_get(p); p += 8;
     token->epoch_len = le32_get(p); p += 4;
     token->epoch = le32_get(p); p += 4;
-    memcpy(token->p1.v, p, 32); p += 32;
-    memcpy(token->p2.v, p, 32); p += 32;
     memcpy(token->fuse_tip, p, 32); p += 32;
     token->max_fuses = le16_get(p); p += 2;
     token->fuses_remaining = le16_get(p); p += 2;

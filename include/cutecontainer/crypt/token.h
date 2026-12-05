@@ -12,34 +12,39 @@ extern "C" {
 
 /*
  * CascadeToken — JWT-like primitive combining:
- *   - Cascade (time-bound, epoch-evolving signature)
+ *   - Cascade (time-bound, multi-tree-signed, epoch-addressed signature)
  *   - Fuses (use-limited hash chain)
  *   - Namespace (CuteHash domain separation)
  *
  * A token is valid only at the intersection of all three axes:
  *   time ∩ uses ∩ scope
  *
+ * Version 2 wire format (docs/CUTECONTAINER-HARDENING.md section 4):
+ * the old format embedded the cascade's two raw public points and a
+ * 64-byte MAC derivable from those points alone — exactly the forgery
+ * this format drops. The signature is now a full multi-tree Schnorr
+ * signature (crypt/multitree.h); nothing about it is computable from
+ * the token's own public key.
+ *
  * Wire format:
- *   [1]   version (0x01)
+ *   [1]   version (0x02)
  *   [32]  namespace
  *   [8]   issued_at (LE)
  *   [4]   epoch_len (LE)
  *   [4]   epoch (LE) — epoch at which this token was signed
- *   [32]  P₁ (compressed)
- *   [32]  P₂ (compressed)
  *   [32]  fuse_tip
  *   [2]   max_fuses (LE)
  *   [2]   fuses_remaining (LE)
  *   [2]   claims_len (LE)
  *   [N]   claims (arbitrary bytes)
- *   [64]  signature (over everything above)
+ *   [CC_TOKEN_SIG_LEN] signature (over everything above)
  *
- * Total: 215 + claims_len bytes
+ * Total: CC_TOKEN_HEADER_LEN + claims_len + CC_TOKEN_SIG_LEN bytes
  */
 
-#define CC_TOKEN_VERSION      1
-#define CC_TOKEN_HEADER_LEN   151  /* fixed fields before claims */
-#define CC_TOKEN_SIG_LEN      64
+#define CC_TOKEN_VERSION      2
+#define CC_TOKEN_HEADER_LEN   87  /* fixed fields before claims */
+#define CC_TOKEN_SIG_LEN      CC_CASCADE_SIG_WIRE_LEN
 #define CC_TOKEN_MAX_CLAIMS   4096
 
 /* ---- Token (full, issuer-side) ---- */
@@ -50,8 +55,6 @@ typedef struct {
     uint64_t  issued_at;
     uint32_t  epoch_len;
     uint32_t  epoch;
-    cc_point  p1;
-    cc_point  p2;
     uint8_t   fuse_tip[32];
     uint16_t  max_fuses;
     uint16_t  fuses_remaining;
@@ -87,7 +90,7 @@ typedef struct {
 int cc_token_create(
     cc_token *token,
     cc_fuse_chain *fuse_out,
-    const cc_cascade_key *key,
+    cc_cascade_key *key,
     uint16_t fuse_depth,
     const uint8_t *claims, uint16_t claims_len,
     uint64_t now

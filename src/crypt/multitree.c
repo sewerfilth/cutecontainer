@@ -207,3 +207,29 @@ int cc_mt_verify(const cc_mt_sig *sig, const uint8_t *msg, size_t len,
 
     return 0;
 }
+
+void cc_mt_sig_pack(uint8_t out[CC_MT_SIG_WIRE_LEN], const cc_mt_sig *sig) {
+    uint8_t *p = out;
+    put_u32be(p, sig->epoch); p += 4;
+    memcpy(p, sig->pk0, 32); p += 32;
+    for (int i = 0; i < CC_MT_D0; i++) { memcpy(p, sig->path0[i], 32); p += 32; }
+    memcpy(p, sig->link_sig, 64); p += 64;
+    memcpy(p, sig->section_root, 32); p += 32;
+    memcpy(p, sig->pk1, 32); p += 32;
+    for (int i = 0; i < CC_MT_D1; i++) { memcpy(p, sig->path1[i], 32); p += 32; }
+    memcpy(p, sig->msg_sig, 64); p += 64;
+}
+
+int cc_mt_sig_unpack(cc_mt_sig *sig, const uint8_t in[CC_MT_SIG_WIRE_LEN]) {
+    const uint8_t *p = in;
+    sig->epoch = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    p += 4;
+    memcpy(sig->pk0, p, 32); p += 32;
+    for (int i = 0; i < CC_MT_D0; i++) { memcpy(sig->path0[i], p, 32); p += 32; }
+    memcpy(sig->link_sig, p, 64); p += 64;
+    memcpy(sig->section_root, p, 32); p += 32;
+    memcpy(sig->pk1, p, 32); p += 32;
+    for (int i = 0; i < CC_MT_D1; i++) { memcpy(sig->path1[i], p, 32); p += 32; }
+    memcpy(sig->msg_sig, p, 64); p += 64;
+    return 0;
+}

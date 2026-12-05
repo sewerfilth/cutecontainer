@@ -102,6 +102,14 @@ int cc_mt_sign(cc_mt_sig *sig, const uint8_t *msg, size_t len,
 int cc_mt_verify(const cc_mt_sig *sig, const uint8_t *msg, size_t len,
                  const cc_mt_pubkey *pub);
 
+/* Fixed-size wire encoding of cc_mt_sig (no struct padding/alignment
+ * assumptions — a flat byte layout, epoch as 4 little-endian bytes,
+ * every other field already a byte array). */
+#define CC_MT_SIG_WIRE_LEN (4 + 32 + 32*CC_MT_D0 + 64 + 32 + 32 + 32*CC_MT_D1 + 64)
+
+void cc_mt_sig_pack(uint8_t out[CC_MT_SIG_WIRE_LEN], const cc_mt_sig *sig);
+int cc_mt_sig_unpack(cc_mt_sig *sig, const uint8_t in[CC_MT_SIG_WIRE_LEN]);
+
 #ifdef __cplusplus
 }
 #endif
